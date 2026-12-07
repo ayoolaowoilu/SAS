@@ -6,6 +6,12 @@ import Link from "next/link";
 import Navbar from "../../components/navbar";
 import ShareAttendance from "../../components/share-attendance";
 import type { AttendanceField } from "../../lib/attendance-fields";
+import LocationMapLinks from "../../components/location-map-links";
+import {
+  captureDeviceLocation,
+  getLocationAccuracyLimit,
+  type DeviceLocation,
+} from "../../lib/location";
 
 interface Sheet {
   title: string;
@@ -17,6 +23,8 @@ interface Sheet {
   group_name: string;
   reference_code: string | null;
   class_session_id: string;
+  latitude: number;
+  longitude: number;
   fields_version: 1 | 2;
   custom_fields: AttendanceField[];
 }
@@ -46,6 +54,9 @@ export default function AttendancePage() {
   const [submitting, setSubmitting] = useState(false);
   const [closing, setClosing] = useState(false);
   const [checkedIn, setCheckedIn] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState<DeviceLocation | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [updatingLocation, setUpdatingLocation] = useState(false);
   const requestInProgress = useRef(false);
 
   const loadSheet = useCallback(async (since?: string | null) => {
@@ -83,15 +94,49 @@ export default function AttendancePage() {
     return () => window.clearInterval(timer);
   }, [isOwner, loadSheet, revision]);
 
-  function getCurrentLocation(): Promise<{ latitude: number; longitude: number }> {
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) return reject(new Error("This browser does not support location access."));
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
-        (locationError) => reject(new Error(locationError.message || "Allow location access to check in.")),
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-      );
-    });
+  async function locateMyDevice() {
+    if (!sheet) return;
+    setError("");
+    setNotice("");
+    setLocating(true);
+    try {
+      const accuracyLimitM = getLocationAccuracyLimit(sheet.radius_m);
+      const location = await captureDeviceLocation({
+        targetAccuracyM: Math.min(10, accuracyLimitM),
+      });
+      setCurrentLocation(location);
+      if (location.accuracyM > accuracyLimitM) {
+        setError(`Best location fix is about ±${Math.round(location.accuracyM)} m. This activity needs a fix within ${accuracyLimitM} m. Enable Precise Location; if it remains too coarse, ask the organizer to widen the radius.`);
+      }
+    } catch (locationError) {
+      setError(locationError instanceof Error ? locationError.message : "Could not read your device location.");
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  async function updateActivityLocation() {
+    if (!sheet || !currentLocation || currentLocation.accuracyM > getLocationAccuracyLimit(sheet.radius_m)) return;
+    setError("");
+    setNotice("");
+    setUpdatingLocation(true);
+    try {
+      const response = await fetch(`/api/attendance/${code}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(currentLocation),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Could not update the activity location.");
+      setSheet((currentSheet) => currentSheet
+        ? { ...currentSheet, latitude: currentLocation.latitude, longitude: currentLocation.longitude }
+        : currentSheet);
+      setNotice("Activity location updated. Future check-ins will use the new centre; existing distance records are unchanged.");
+    } catch (locationError) {
+      setError(locationError instanceof Error ? locationError.message : "Could not update the activity location.");
+    } finally {
+      setUpdatingLocation(false);
+    }
   }
 
   async function checkIn(event: FormEvent<HTMLFormElement>) {
@@ -100,7 +145,15 @@ export default function AttendancePage() {
     setNotice("");
     setSubmitting(true);
     try {
-      const location = await getCurrentLocation();
+      if (!sheet) throw new Error("Attendance sheet is not loaded.");
+      const accuracyLimitM = getLocationAccuracyLimit(sheet.radius_m);
+      const location = await captureDeviceLocation({
+        targetAccuracyM: Math.min(10, accuracyLimitM),
+      });
+      setCurrentLocation(location);
+      if (location.accuracyM > accuracyLimitM) {
+        throw new Error(`Best location fix is about ±${Math.round(location.accuracyM)} m. This activity needs a fix within ${accuracyLimitM} m. Enable Precise Location; if it remains too coarse, ask the organizer to widen the radius.`);
+      }
       const response = await fetch(`/api/attendance/${code}/check-in`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -191,6 +244,29 @@ export default function AttendancePage() {
                     {isOpen && <button type="button" className="button button-danger button-small" onClick={closeSheet} disabled={closing}>{closing ? "Closing…" : "Close attendance"}</button>}
                   </div>
                 </div>
+                <section className="activity-location-panel" aria-label="Activity location">
+                  <div className="activity-location-heading">
+                    <div>
+                      <strong>Activity location</strong>
+                      <p className="form-note">{sheet.radius_m} m radius · capture your device location to compare</p>
+                    </div>
+                    <div className="button-row">
+                      <button type="button" className="button button-secondary button-small" onClick={locateMyDevice} disabled={locating || updatingLocation}>
+                        {locating ? "Finding location…" : "Show my location"}
+                      </button>
+                      {currentLocation && currentLocation.accuracyM <= getLocationAccuracyLimit(sheet.radius_m) && (
+                        <button type="button" className="button button-danger button-small" onClick={updateActivityLocation} disabled={updatingLocation}>
+                          {updatingLocation ? "Updating location…" : "Move activity centre here"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <LocationMapLinks
+                    activityLocation={{ latitude: sheet.latitude, longitude: sheet.longitude }}
+                    deviceLocation={currentLocation || undefined}
+                  />
+                  <p className="form-note">Changing the centre affects future check-ins only; saved distance records are not recalculated.</p>
+                </section>
                 <div className="summary-count" aria-live="polite">
                   <strong>{attendees.length}</strong><span>{attendees.length === 1 ? "person checked in" : "people checked in"}</span>
                 </div>
@@ -236,8 +312,17 @@ export default function AttendancePage() {
                 </div>
                 <div className="checkin-note">
                   <span aria-hidden="true">⌖</span>
-                  <span>Allow location access to confirm you’re within {sheet.radius_m} metres of the activity location. Your exact coordinates are not shared.</span>
+                  <span>Allow precise location access to check whether you’re within {sheet.radius_m} metres. Your check-in coordinates are sent to SAS for verification and aren’t shown to other attendees.</span>
                 </div>
+                <button type="button" className="button button-secondary button-block" onClick={locateMyDevice} disabled={locating || submitting}>
+                  {locating ? "Finding your location…" : "Show my location and maps"}
+                </button>
+                {currentLocation && (
+                  <LocationMapLinks
+                    activityLocation={{ latitude: sheet.latitude, longitude: sheet.longitude }}
+                    deviceLocation={currentLocation}
+                  />
+                )}
                 {sheet.fields_version === 1 ? (
                   <>
                     <label className="form-field">

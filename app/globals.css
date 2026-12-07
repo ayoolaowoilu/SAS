@@ -15,6 +15,9 @@
   --primary-hover: #000000;
   --success: #222222;
   --danger: #222222;
+  --error-border: #c62828;
+  --error-background: #fff7f6;
+  --error-foreground: #8f1d1d;
   --input-background: #ffffff;
   --font-sans: var(--font-geist-sans);
 }
@@ -34,6 +37,9 @@
   --primary-hover: #ffffff;
   --success: #f2f2f2;
   --danger: #f2f2f2;
+  --error-border: #ff7777;
+  --error-background: #2b1515;
+  --error-foreground: #ffd2d2;
   --input-background: #141414;
 }
 
@@ -445,6 +451,42 @@ a {
   font-size: 0.75rem;
 }
 
+.location-map-links,
+.activity-location-panel {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.location-coordinates {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.location-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.location-map-link {
+  font-size: 0.8rem;
+}
+
+.activity-location-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .button {
   display: inline-flex;
   min-height: 44px;
@@ -543,9 +585,19 @@ a {
 }
 
 .status-message--error {
-  border-color: var(--line-strong);
-  background: var(--surface-muted);
-  color: var(--foreground);
+  position: fixed;
+  z-index: 10000;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  width: min(560px, calc(100vw - 24px));
+  margin: 0;
+  transform: translateX(-50%);
+  border: 2px solid var(--error-border);
+  outline: 1px solid var(--error-border);
+  outline-offset: 2px;
+  background: var(--error-background);
+  color: var(--error-foreground);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
 }
 
 .section-heading {
@@ -1600,6 +1652,11 @@ a {
   .attendance-header {
     flex-direction: column;
     gap: 12px;
+  }
+
+  .activity-location-heading {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .summary-top {

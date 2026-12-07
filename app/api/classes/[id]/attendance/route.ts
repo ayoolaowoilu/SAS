@@ -5,6 +5,7 @@ import { getDatabase } from "../../../../lib/db";
 import { jsonError, readJson } from "../../../../lib/http";
 import { publishAttendanceRevision } from "../../../../lib/redis-updates";
 import { normalizeAttendanceFields } from "../../../../lib/attendance-fields";
+import { getLocationAccuracyLimit } from "../../../../lib/location";
 
 export const runtime = "nodejs";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -18,6 +19,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const title = typeof body?.title === "string" ? body.title.trim() : "";
   const latitude = body?.latitude;
   const longitude = body?.longitude;
+  const accuracyM = body?.accuracyM;
   const radiusM = Number(body?.radiusM);
   const durationMinutes = Number(body?.durationMinutes);
   const customFields = normalizeAttendanceFields(body?.customFields ?? []);
@@ -30,7 +32,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     return jsonError("Capture a valid attendance location before creating the sheet.", 400);
   }
+  if (typeof accuracyM !== "number" || !Number.isFinite(accuracyM) || accuracyM < 0) {
+    return jsonError("Capture your location using this device before creating the sheet.", 400);
+  }
   if (!Number.isInteger(radiusM) || radiusM < 10 || radiusM > 10000) return jsonError("Radius must be between 10 and 10,000 metres.", 400);
+  const accuracyLimitM = getLocationAccuracyLimit(radiusM);
+  if (accuracyM > accuracyLimitM) {
+    return jsonError(`Your best location fix is about ±${Math.round(accuracyM)} m. This radius needs a fix within ${accuracyLimitM} m; enable precise location or increase the radius.`, 400);
+  }
   if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 720) {
     return jsonError("Duration must be between 5 minutes and 12 hours.", 400);
   }

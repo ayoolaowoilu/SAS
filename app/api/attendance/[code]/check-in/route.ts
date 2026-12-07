@@ -4,6 +4,7 @@ import { getDatabase } from "../../../../lib/db";
 import { jsonError, readJson } from "../../../../lib/http";
 import { publishAttendanceRevision } from "../../../../lib/redis-updates";
 import { parseAttendanceFieldSchema } from "../../../../lib/attendance-fields";
+import { getLocationAccuracyLimit, MAX_LOCATION_ACCURACY_METERS } from "../../../../lib/location";
 
 export const runtime = "nodejs";
 
@@ -23,6 +24,7 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   const legacyEmail = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const latitude = body?.latitude;
   const longitude = body?.longitude;
+  const accuracyM = body?.accuracyM;
   const rawAnswers = body?.customAnswers;
   const customAnswers = rawAnswers === undefined ? [] : rawAnswers;
   if (!Array.isArray(customAnswers) || customAnswers.some((answer) => typeof answer !== "string" || answer.length > 500)) {
@@ -31,6 +33,12 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   if (typeof latitude !== "number" || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
     || typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     return jsonError("Allow location access so we can confirm you are near the activity location.", 400);
+  }
+  if (typeof accuracyM !== "number" || !Number.isFinite(accuracyM) || accuracyM < 0) {
+    return jsonError("Capture your location using this device before checking in.", 400);
+  }
+  if (accuracyM > MAX_LOCATION_ACCURACY_METERS) {
+    return jsonError(`Your device location is too imprecise (about ±${Math.round(accuracyM)} m) to check in. Turn on precise location and try again.`, 403);
   }
 
   try {
@@ -54,6 +62,11 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
       if (sheet.status !== "active" || new Date(sheet.starts_at).getTime() > now || new Date(sheet.ends_at).getTime() <= now) {
         await connection.rollback();
         return jsonError("This attendance sheet is closed.", 410);
+      }
+      const accuracyLimitM = getLocationAccuracyLimit(Number(sheet.radius_m));
+      if (accuracyM > accuracyLimitM) {
+        await connection.rollback();
+        return jsonError(`Your best location fix is about ±${Math.round(accuracyM)} m. This activity needs a fix within ${accuracyLimitM} m. Enable Precise Location; if it remains too coarse, ask the organizer to widen the radius.`, 403);
       }
       const fieldSchema = parseAttendanceFieldSchema(sheet.custom_fields);
       const fields = fieldSchema.fields;
@@ -105,7 +118,7 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
       const distanceM = distanceInMetres(Number(sheet.latitude), Number(sheet.longitude), latitude, longitude);
       if (distanceM > Number(sheet.radius_m)) {
         await connection.rollback();
-        return jsonError(`You are ${Math.round(distanceM)} metres away. Move within ${sheet.radius_m} metres of the attendance location.`, 403);
+        return jsonError(`Your device estimates you are about ${Math.round(distanceM)} m from the activity location (location accuracy about ±${Math.round(accuracyM)} m). The allowed radius is ${sheet.radius_m} m. Compare the map locations below and make sure Precise Location is enabled.`, 403);
       }
 
       await connection.execute(

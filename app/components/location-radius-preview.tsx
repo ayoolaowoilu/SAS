@@ -1,8 +1,9 @@
 interface LocationRadiusPreviewProps {
   radiusM: number;
+  accuracyM: number;
 }
 
-export default function LocationRadiusPreview({ radiusM }: LocationRadiusPreviewProps) {
+export default function LocationRadiusPreview({ radiusM, accuracyM }: LocationRadiusPreviewProps) {
   return (
     <div
       className="location-preview"
@@ -19,8 +20,9 @@ export default function LocationRadiusPreview({ radiusM }: LocationRadiusPreview
         <text x="185" y="82" fill="var(--muted-strong)" fontSize="11" fontWeight="600">radius</text>
       </svg>
       <div className="location-preview-caption">
-        <strong>{radiusM} m radius</strong>
+        <strong>{radiusM} m radius (about {Math.round(radiusM * 3.28084)} ft)</strong>
         <span>{radiusM * 2} m across · centered on your captured location</span>
+        <span>Device location accuracy: about ±{Math.round(accuracyM)} m</span>
       </div>
       <p className="form-note">Schematic outline only; this preview does not show a street map.</p>
     </div>

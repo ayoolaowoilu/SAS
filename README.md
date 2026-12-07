@@ -125,7 +125,7 @@ New attendance sheets store their field configuration with a version marker in `
 
 ### Location check-in note
 
-Location access requires HTTPS in production (localhost is allowed for development). Organizers can set a 10–10,000 m radius (50 m is a useful starting point for a classroom); the dashboard shows a local schematic coverage outline centered on the captured location. On check-in, the server uses the Haversine formula to compare the attendee's coordinates with that center and rejects distances beyond the configured radius. Browser geolocation is a proximity check, not tamper-proof proof of physical presence; clients capable of spoofing their location can bypass it.
+Location access requires HTTPS in production (localhost is allowed for development). The default radius is 30 m (about 98 ft), measured from the captured point; that covers about 60 m across. One metre is about 3.28 ft. Organizers can set a 10–10,000 m radius. The app watches high-accuracy device updates for up to 30 seconds, keeps the best fix, and requires reported accuracy no worse than the smaller of the radius and 100 m. This helps avoid saving a rough network/IP location instead of the phone or laptop's location. Organizers and attendees can open the captured device and activity locations in Google Maps or OpenStreetMap. Owners can recenter an existing sheet from its summary; the change applies to future check-ins, not saved distance records. On check-in, the server uses the Haversine formula to compare coordinates and reports the device's estimated accuracy when outside the radius. Browser geolocation is still an estimate, not tamper-proof proof of physical presence; clients capable of spoofing their location can bypass it.
 
 ---
 
