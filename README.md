@@ -121,11 +121,17 @@ ALTER TABLE attendance_records MODIFY attendee_name VARCHAR(120) NULL;
 ALTER TABLE attendance_records MODIFY attendee_email VARCHAR(254) NULL;
 ```
 
+For QR check-ins that do not use GPS, make the saved distance optional on existing installations:
+
+```sql
+ALTER TABLE attendance_records MODIFY COLUMN distance_m SMALLINT UNSIGNED NULL;
+```
+
 New attendance sheets store their field configuration with a version marker in `custom_fields`; existing sheets continue using their original required name and email fields. The existing per-sheet unique email index still prevents duplicate check-ins when an email is collected.
 
 ### Location check-in note
 
-Location access requires HTTPS in production (localhost is allowed for development). The default radius is 30 m (about 98 ft), measured from the captured point; that covers about 60 m across. One metre is about 3.28 ft. Organizers can set a 10–10,000 m radius. The app watches high-accuracy device updates for up to 30 seconds, keeps the best fix, and requires reported accuracy no worse than the smaller of the radius and 100 m. This helps avoid saving a rough network/IP location instead of the phone or laptop's location. Organizers and attendees can open the captured device and activity locations in Google Maps or OpenStreetMap. Owners can recenter an existing sheet from its summary; the change applies to future check-ins, not saved distance records. On check-in, the server uses the Haversine formula to compare coordinates and reports the device's estimated accuracy when outside the radius. Browser geolocation is still an estimate, not tamper-proof proof of physical presence; clients capable of spoofing their location can bypass it.
+Location access requires HTTPS in production (localhost is allowed for development). The default radius is 30 m (about 98 ft), measured from the captured point; that covers about 60 m across. One metre is about 3.28 ft. Organizers can set a 10–10,000 m radius. GPS check-in uses high-accuracy browser location and requires reported accuracy no worse than the smaller of the radius and 100 m. A live QR code is also shown on open attendance sheets; it rotates every 15 seconds, and signed QR tokens expire after about one minute. Attendees scan it with their phone camera and submit the form without needing GPS. QR check-ins have no distance measurement in the report. A QR screenshot or live share can still be passed on while its token is valid, so this is a practical presence check, not tamper-proof identity verification. Organizers and attendees can open GPS locations in Google Maps or OpenStreetMap, and owners can recenter an existing sheet from its summary.
 
 ---
 

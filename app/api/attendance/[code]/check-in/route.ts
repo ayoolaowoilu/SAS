@@ -5,6 +5,7 @@ import { jsonError, readJson } from "../../../../lib/http";
 import { publishAttendanceRevision } from "../../../../lib/redis-updates";
 import { parseAttendanceFieldSchema } from "../../../../lib/attendance-fields";
 import { getLocationAccuracyLimit, MAX_LOCATION_ACCURACY_METERS } from "../../../../lib/location";
+import { isAttendanceQrConfigured, verifyAttendanceQrToken } from "../../../../lib/attendance-qr";
 
 export const runtime = "nodejs";
 
@@ -25,25 +26,38 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   const latitude = body?.latitude;
   const longitude = body?.longitude;
   const accuracyM = body?.accuracyM;
+  const qrToken = typeof body?.qrToken === "string" ? body.qrToken : "";
+  const qrCheckIn = qrToken.length > 0;
+  const { code: rawCode } = await context.params;
+  const code = rawCode.toUpperCase();
+  let deviceLocation: { latitude: number; longitude: number; accuracyM: number } | null = null;
   const rawAnswers = body?.customAnswers;
   const customAnswers = rawAnswers === undefined ? [] : rawAnswers;
   if (!Array.isArray(customAnswers) || customAnswers.some((answer) => typeof answer !== "string" || answer.length > 500)) {
     return jsonError("Custom answers must be text of 500 characters or fewer.", 400);
   }
-  if (typeof latitude !== "number" || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
-    || typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-    return jsonError("Allow location access so we can confirm you are near the activity location.", 400);
-  }
-  if (typeof accuracyM !== "number" || !Number.isFinite(accuracyM) || accuracyM < 0) {
-    return jsonError("Capture your location using this device before checking in.", 400);
-  }
-  if (accuracyM > MAX_LOCATION_ACCURACY_METERS) {
-    return jsonError(`Your device location is too imprecise (about ±${Math.round(accuracyM)} m) to check in. Turn on precise location and try again.`, 403);
+  if (qrCheckIn) {
+    if (!isAttendanceQrConfigured()) {
+      return jsonError("QR check-in is unavailable. Configure AUTH_SECRET on the server.", 503);
+    }
+    if (!verifyAttendanceQrToken(code, qrToken)) {
+      return jsonError("This QR code has expired. Scan the live code again and submit promptly.", 403);
+    }
+  } else {
+    if (typeof latitude !== "number" || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
+      || typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      return jsonError("Scan the organizer's live QR code or allow location access to check in.", 400);
+    }
+    if (typeof accuracyM !== "number" || !Number.isFinite(accuracyM) || accuracyM < 0) {
+      return jsonError("Capture your location using this device before checking in.", 400);
+    }
+    if (accuracyM > MAX_LOCATION_ACCURACY_METERS) {
+      return jsonError(`Your device location is too imprecise (about ±${Math.round(accuracyM)} m) to check in. Turn on Precise Location or scan the organizer's live QR code.`, 403);
+    }
+    deviceLocation = { latitude, longitude, accuracyM };
   }
 
   try {
-    const { code: rawCode } = await context.params;
-    const code = rawCode.toUpperCase();
     const connection = await getDatabase().getConnection();
     let revision: number;
     try {
@@ -63,10 +77,12 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
         await connection.rollback();
         return jsonError("This attendance sheet is closed.", 410);
       }
-      const accuracyLimitM = getLocationAccuracyLimit(Number(sheet.radius_m));
-      if (accuracyM > accuracyLimitM) {
-        await connection.rollback();
-        return jsonError(`Your best location fix is about ±${Math.round(accuracyM)} m. This activity needs a fix within ${accuracyLimitM} m. Enable Precise Location; if it remains too coarse, ask the organizer to widen the radius.`, 403);
+      if (deviceLocation) {
+        const accuracyLimitM = getLocationAccuracyLimit(Number(sheet.radius_m));
+        if (deviceLocation.accuracyM > accuracyLimitM) {
+          await connection.rollback();
+          return jsonError(`Your best location fix is about ±${Math.round(deviceLocation.accuracyM)} m. This activity needs a fix within ${accuracyLimitM} m. Enable Precise Location or scan the organizer's live QR code.`, 403);
+        }
       }
       const fieldSchema = parseAttendanceFieldSchema(sheet.custom_fields);
       const fields = fieldSchema.fields;
@@ -115,16 +131,26 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
         attendeeName = nameValue || null;
         attendeeEmail = emailValue || null;
       }
-      const distanceM = distanceInMetres(Number(sheet.latitude), Number(sheet.longitude), latitude, longitude);
-      if (distanceM > Number(sheet.radius_m)) {
-        await connection.rollback();
-        return jsonError(`Your device estimates you are about ${Math.round(distanceM)} m from the activity location (location accuracy about ±${Math.round(accuracyM)} m). The allowed radius is ${sheet.radius_m} m. Compare the map locations below and make sure Precise Location is enabled.`, 403);
+
+      let distanceM: number | null = null;
+      if (deviceLocation) {
+        const measuredDistanceM = distanceInMetres(
+          Number(sheet.latitude),
+          Number(sheet.longitude),
+          deviceLocation.latitude,
+          deviceLocation.longitude,
+        );
+        distanceM = measuredDistanceM;
+        if (measuredDistanceM > Number(sheet.radius_m)) {
+          await connection.rollback();
+          return jsonError(`Your device estimates you are about ${Math.round(measuredDistanceM)} m from the activity location (location accuracy about ±${Math.round(deviceLocation.accuracyM)} m). The allowed radius is ${sheet.radius_m} m. Compare the map locations below and make sure Precise Location is enabled, or scan the organizer's live QR code.`, 403);
+        }
       }
 
       await connection.execute(
         `INSERT INTO attendance_records (id, sheet_id, attendee_name, attendee_email, checked_in_at, distance_m, custom_answers)
          VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3), ?, ?)`,
-        [randomUUID(), sheet.id, attendeeName, attendeeEmail, Math.round(distanceM), JSON.stringify(answers)],
+        [randomUUID(), sheet.id, attendeeName, attendeeEmail, distanceM === null ? null : Math.round(distanceM), JSON.stringify(answers)],
       );
       await connection.execute("UPDATE attendance_sheets SET revision = revision + 1 WHERE id = ?", [sheet.id]);
       const [revisionRows] = await connection.execute<RowDataPacket[]>(
@@ -140,7 +166,7 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
       connection.release();
     }
     await publishAttendanceRevision(code, revision);
-    return Response.json({ ok: true, checkedInAt: new Date().toISOString() }, { status: 201 });
+    return Response.json({ ok: true, method: qrCheckIn ? "qr" : "gps", checkedInAt: new Date().toISOString() }, { status: 201 });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ER_DUP_ENTRY") {
       return jsonError("This email has already been used to check in.", 409);

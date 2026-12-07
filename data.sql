@@ -53,10 +53,13 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   attendee_name VARCHAR(120) NULL,
   attendee_email VARCHAR(254) NULL,
   checked_in_at DATETIME(3) NOT NULL,
-  distance_m SMALLINT UNSIGNED NOT NULL,
+  distance_m SMALLINT UNSIGNED NULL,
   custom_answers JSON NOT NULL,
   created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   UNIQUE KEY uq_attendee_per_sheet (sheet_id, attendee_email),
   INDEX idx_attendance_records_sheet_time (sheet_id, checked_in_at),
   CONSTRAINT fk_attendance_records_sheet FOREIGN KEY (sheet_id) REFERENCES attendance_sheets(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- Existing databases need nullable distances for QR check-ins without GPS.
+ALTER TABLE attendance_records MODIFY COLUMN distance_m SMALLINT UNSIGNED NULL;

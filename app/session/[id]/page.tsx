@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Navbar from "../../components/navbar";
 import ShareAttendance from "../../components/share-attendance";
+import LiveAttendanceQr from "../../components/live-attendance-qr";
 import type { AttendanceField } from "../../lib/attendance-fields";
 import LocationMapLinks from "../../components/location-map-links";
 import {
@@ -34,7 +35,7 @@ interface Attendee {
   attendee_name: string | null;
   attendee_email: string | null;
   checked_in_at: string;
-  distance_m: number;
+  distance_m: number | null;
   custom_answers: string[];
 }
 
@@ -146,23 +147,34 @@ export default function AttendancePage() {
     setSubmitting(true);
     try {
       if (!sheet) throw new Error("Attendance sheet is not loaded.");
-      const accuracyLimitM = getLocationAccuracyLimit(sheet.radius_m);
-      const location = await captureDeviceLocation({
-        targetAccuracyM: Math.min(10, accuracyLimitM),
-      });
-      setCurrentLocation(location);
-      if (location.accuracyM > accuracyLimitM) {
-        throw new Error(`Best location fix is about ±${Math.round(location.accuracyM)} m. This activity needs a fix within ${accuracyLimitM} m. Enable Precise Location; if it remains too coarse, ask the organizer to widen the radius.`);
+      const qrToken = new URLSearchParams(window.location.hash.slice(1)).get("qr") || "";
+      let location: DeviceLocation | null = null;
+      if (!qrToken) {
+        const accuracyLimitM = getLocationAccuracyLimit(sheet.radius_m);
+        location = await captureDeviceLocation({
+          targetAccuracyM: Math.min(10, accuracyLimitM),
+        });
+        setCurrentLocation(location);
+        if (location.accuracyM > accuracyLimitM) {
+          throw new Error(`Best location fix is about ±${Math.round(location.accuracyM)} m. This activity needs a fix within ${accuracyLimitM} m. Enable Precise Location or scan the organizer's live QR code.`);
+        }
       }
       const response = await fetch(`/api/attendance/${code}/check-in`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...(sheet?.fields_version === 1 ? { name, email } : {}), customAnswers, ...location }),
+        body: JSON.stringify({
+          ...(sheet.fields_version === 1 ? { name, email } : {}),
+          customAnswers,
+          ...(qrToken ? { qrToken } : location || {}),
+        }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not record attendance.");
+      if (qrToken) {
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+      }
       setCheckedIn(true);
-      setNotice("Attendance recorded. You can close this page.");
+      setNotice(qrToken ? "Attendance recorded using the live QR code." : "Attendance recorded using your device location.");
     } catch (checkInError) {
       setError(checkInError instanceof Error ? checkInError.message : "Could not record attendance.");
     } finally {
@@ -219,7 +231,11 @@ export default function AttendancePage() {
                 <p className="page-kicker">{sheet.reference_code || sheet.group_name} · {sheet.code}</p>
                 <h1 className="page-title">{sheet.title}</h1>
                 <p className="page-description">
-                  {isOpen ? `Check in while you’re within ${sheet.radius_m} metres of the activity location.` : "This attendance sheet is closed."}
+                  {isOpen
+                    ? isOwner
+                      ? "Attendance is open. Attendees can use the live QR code or location check-in."
+                      : `Use precise location within ${sheet.radius_m} metres, or scan the organizer’s live QR code.`
+                    : "This attendance sheet is closed."}
                 </p>
               </div>
               <span className={`attendance-status${isOpen ? "" : " attendance-status--closed"}`}>{isOpen ? "Open" : "Closed"}</span>
@@ -244,6 +260,7 @@ export default function AttendancePage() {
                     {isOpen && <button type="button" className="button button-danger button-small" onClick={closeSheet} disabled={closing}>{closing ? "Closing…" : "Close attendance"}</button>}
                   </div>
                 </div>
+                {isOpen && <LiveAttendanceQr code={code} />}
                 <section className="activity-location-panel" aria-label="Activity location">
                   <div className="activity-location-heading">
                     <div>
@@ -278,8 +295,8 @@ export default function AttendancePage() {
                       <thead>
                         <tr>
                           {(sheet.fields_version === 2
-                            ? [...sheet.custom_fields.map((field) => field.label), "Time", "Distance"]
-                            : ["Name", "Email", "Time", "Distance", ...sheet.custom_fields.map((field) => field.label)]
+                            ? [...sheet.custom_fields.map((field) => field.label), "Time", "Distance", "Method"]
+                            : ["Name", "Email", "Time", "Distance", "Method", ...sheet.custom_fields.map((field) => field.label)]
                           ).map((heading, index) => <th key={`${heading}-${index}`}>{heading}</th>)}
                         </tr>
                       </thead>
@@ -294,7 +311,8 @@ export default function AttendancePage() {
                             <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index] || "—"}</td>
                           ))}
                           <td data-label="Time">{new Date(attendee.checked_in_at).toLocaleString()}</td>
-                          <td data-label="Distance">{attendee.distance_m} m</td>
+                          <td data-label="Distance">{attendee.distance_m === null ? "—" : `${attendee.distance_m} m`}</td>
+                          <td data-label="Method">{attendee.distance_m === null ? "QR" : "GPS"}</td>
                           {sheet.fields_version === 1 && sheet.custom_fields.map((field, index) => (
                             <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index]}</td>
                           ))}
@@ -312,7 +330,7 @@ export default function AttendancePage() {
                 </div>
                 <div className="checkin-note">
                   <span aria-hidden="true">⌖</span>
-                  <span>Allow precise location access to check whether you’re within {sheet.radius_m} metres. Your check-in coordinates are sent to SAS for verification and aren’t shown to other attendees.</span>
+                  <span>Scan the organizer’s live QR code to check in without GPS, or allow precise location access to check whether you’re within {sheet.radius_m} metres. GPS coordinates are only sent for location check-ins and aren’t shown to other attendees. Live QR scans expire quickly, so submit promptly.</span>
                 </div>
                 <button type="button" className="button button-secondary button-block" onClick={locateMyDevice} disabled={locating || submitting}>
                   {locating ? "Finding your location…" : "Show my location and maps"}
@@ -362,7 +380,7 @@ export default function AttendancePage() {
                   </label>
                 ))}
                 <button type="submit" className="button button-primary button-block" disabled={!isOpen || submitting || checkedIn}>
-                  {checkedIn ? "You’re checked in" : submitting ? "Checking your location…" : isOpen ? "Share location & check in" : "Attendance closed"}
+                  {checkedIn ? "You’re checked in" : submitting ? "Checking your attendance…" : isOpen ? "Check in" : "Attendance closed"}
                 </button>
                 <p className="form-note">
                   {sheet.fields_version === 1

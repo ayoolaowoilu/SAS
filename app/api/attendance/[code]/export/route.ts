@@ -45,14 +45,15 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
       [csvCell("Attendees"), csvCell(rows.length)].join(","),
       "",
       (fieldSchema.version === 1
-        ? ["Name", "Email", "Checked in (UTC)", "Distance from activity location (m)", ...fields.map((field) => field.label)]
-        : [...fields.map((field) => field.label), "Checked in (UTC)", "Distance from activity location (m)"]
+        ? ["Name", "Email", "Checked in (UTC)", "Distance from activity location (m)", "Verification method", ...fields.map((field) => field.label)]
+        : [...fields.map((field) => field.label), "Checked in (UTC)", "Distance from activity location (m)", "Verification method"]
       ).map(csvCell).join(","),
       ...rows.map((row) => {
         const answers = parseAttendanceAnswers(row.custom_answers, fields.length);
+        const verificationMethod = row.distance_m === null ? "QR" : "GPS";
         const values = fieldSchema.version === 1
-          ? [row.attendee_name, row.attendee_email, row.checked_in_at, row.distance_m, ...answers]
-          : [...answers, row.checked_in_at, row.distance_m];
+          ? [row.attendee_name, row.attendee_email, row.checked_in_at, row.distance_m, verificationMethod, ...answers]
+          : [...answers, row.checked_in_at, row.distance_m, verificationMethod];
         return values.map(csvCell).join(",");
       }),
     ];
