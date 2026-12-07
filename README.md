@@ -83,11 +83,11 @@ yarn install
 
 3. **Create the database**
 
-   Run [`data.sql`](./data.sql) in MySQL (for example, in MySQL Workbench or with `mysql -u root -p < data.sql`). This creates the database and all required tables.
+   In TiDB Cloud SQL Editor, run `CREATE DATABASE IF NOT EXISTS sas_attendance CHARACTER SET utf8mb4;` if needed, select `sas_attendance`, then run [`data.sql`](./data.sql). The script creates the tables in the selected database; it intentionally avoids `CREATE DATABASE` and `USE` so it works in editors that execute statements within the currently selected database. For a local MySQL CLI, run `mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS sas_attendance CHARACTER SET utf8mb4;"`, then `mysql -u root -p sas_attendance < data.sql`. TiDB supports this MySQL-compatible schema; foreign-key constraints require TiDB v6.6 or newer (generally available from v8.5).
 
 4. **Configure environment variables**
 
-   Copy `.env.example` to `.env.local`, then fill in your MySQL credentials. Generate `AUTH_SECRET` with `npx auth secret` and add your Google OAuth `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. In Google Cloud, add `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI (and your production callback URL when deploying). Redis is optional; if configured, set the server-side `REDIS_URL` and `REDIS_TOKEN`. Redis is not used to store attendance data. Do not expose secrets with a `NEXT_PUBLIC_` prefix. If you previously used `NEXT_PUBLIC_REDIS_TOKEN`, rotate it because it may have been exposed to browsers.
+   Copy `.env.example` to `.env.local`, then fill in your database credentials. For TiDB Cloud, use the host, port, username, password, and database shown in its connection settings, and set `MYSQL_SSL=true` (TiDB Cloud requires TLS). For local MySQL or self-hosted TiDB without TLS, leave it `false`. Generate `AUTH_SECRET` with `npx auth secret` and add your Google OAuth `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. In Google Cloud, add `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI (and your production callback URL when deploying). Redis is optional; if configured, set the server-side `REDIS_URL` and `REDIS_TOKEN`. Redis is not used to store attendance data. Do not expose secrets with a `NEXT_PUBLIC_` prefix. If you previously used `NEXT_PUBLIC_REDIS_TOKEN`, rotate it because it may have been exposed to browsers.
 
 5. **Run the development server**
 ```bash

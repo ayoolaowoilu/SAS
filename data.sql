@@ -1,8 +1,5 @@
-CREATE DATABASE IF NOT EXISTS sas_attendance
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE sas_attendance;
+-- Select the sas_attendance database before running this script.
+-- In TiDB Cloud SQL Editor, create the database separately if it does not exist.
 
 CREATE TABLE IF NOT EXISTS users (
   id CHAR(36) NOT NULL PRIMARY KEY,

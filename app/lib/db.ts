@@ -5,7 +5,7 @@ declare global {
 }
 
 export function getDatabase(): Pool {
-  const { MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE } = process.env;
+  const { MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE, MYSQL_SSL } = process.env;
   if (!MYSQL_HOST || !MYSQL_USER || MYSQL_PASSWORD === undefined || !MYSQL_DATABASE) {
     throw new Error("MySQL is not configured. Set MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, and MYSQL_DATABASE.");
   }
@@ -21,6 +21,7 @@ export function getDatabase(): Pool {
       connectionLimit: 10,
       timezone: "Z",
       charset: "utf8mb4",
+      ssl: MYSQL_SSL === "true" ? { rejectUnauthorized: true } : undefined,
     });
   }
 
