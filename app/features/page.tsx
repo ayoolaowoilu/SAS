@@ -16,7 +16,7 @@ const features = [
       </svg>
     ),
     title: "Instant Session Creation",
-    description: "Create an attendance sheet with a unique code, a location radius, a live rotating QR code, and a check-in time limit.",
+    description: "Create an attendance sheet with a unique code, a live rotating QR code, and a check-in time limit.",
   },
   {
     icon: (
@@ -47,7 +47,7 @@ const features = [
       </svg>
     ),
     title: "Attendee Details",
-    description: "Review attendee names, emails, check-in times, GPS distances or QR verification, and custom field responses in one summary.",
+    description: "Review attendee details, check-in methods, approximate network areas when available, and custom field responses in one summary.",
   },
   {
     icon: (

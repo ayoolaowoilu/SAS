@@ -122,7 +122,7 @@ export default function SASLandingPage() {
             <article className="landing-step">
               <span className="landing-step-number">02</span>
               <h3>Add an attendance sheet</h3>
-              <p>Set the location radius and check-in window, then share a link or code.</p>
+              <p>Set a check-in window, then share a link or live rotating QR code.</p>
             </article>
             <article className="landing-step">
               <span className="landing-step-number">03</span>

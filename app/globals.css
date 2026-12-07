@@ -410,59 +410,14 @@ a {
   accent-color: var(--primary);
 }
 
-.radius-slider {
-  width: 100%;
-  margin: 0;
-  accent-color: var(--primary);
-}
-
-.range-labels {
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 500;
-}
-
-.location-preview {
-  display: grid;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.coverage-svg {
-  display: block;
-  width: 100%;
-  max-height: 180px;
-}
-
-.location-preview-caption {
-  display: grid;
-  gap: 3px;
-  color: var(--foreground);
-  font-size: 0.8rem;
-}
-
-.location-preview-caption span {
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-
-.location-map-links,
-.activity-location-panel {
+.live-attendance-qr {
   display: grid;
   gap: 10px;
+  justify-items: center;
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface-muted);
-}
-
-.live-attendance-qr {
-  justify-items: center;
   text-align: center;
 }
 
@@ -480,32 +435,6 @@ a {
   display: block;
   max-width: min(240px, calc(100vw - 80px));
   height: auto;
-}
-
-.location-coordinates {
-  margin: 0;
-  color: var(--muted-strong);
-  font-size: 0.78rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.location-map-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.location-map-link {
-  font-size: 0.8rem;
-}
-
-.activity-location-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .button {
@@ -1673,11 +1602,6 @@ a {
   .attendance-header {
     flex-direction: column;
     gap: 12px;
-  }
-
-  .activity-location-heading {
-    align-items: stretch;
-    flex-direction: column;
   }
 
   .summary-top {

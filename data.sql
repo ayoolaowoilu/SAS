@@ -33,9 +33,9 @@ CREATE TABLE IF NOT EXISTS attendance_sheets (
   class_session_id CHAR(36) NOT NULL,
   title VARCHAR(160) NOT NULL,
   code CHAR(6) NOT NULL UNIQUE,
-  latitude DECIMAL(10, 7) NOT NULL,
-  longitude DECIMAL(10, 7) NOT NULL,
-  radius_m SMALLINT UNSIGNED NOT NULL,
+  latitude DECIMAL(10, 7) NULL,
+  longitude DECIMAL(10, 7) NULL,
+  radius_m SMALLINT UNSIGNED NULL,
   starts_at DATETIME(3) NOT NULL,
   ends_at DATETIME(3) NOT NULL,
   status ENUM('active', 'closed') NOT NULL DEFAULT 'active',
@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   attendee_email VARCHAR(254) NULL,
   checked_in_at DATETIME(3) NOT NULL,
   distance_m SMALLINT UNSIGNED NULL,
+  check_in_method VARCHAR(16) NOT NULL DEFAULT 'GPS',
+  ip_area VARCHAR(200) NULL,
   custom_answers JSON NOT NULL,
   created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   UNIQUE KEY uq_attendee_per_sheet (sheet_id, attendee_email),
@@ -61,5 +63,8 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   CONSTRAINT fk_attendance_records_sheet FOREIGN KEY (sheet_id) REFERENCES attendance_sheets(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Existing databases need nullable distances for QR check-ins without GPS.
+-- Existing databases need the migration documented in README.md.
 ALTER TABLE attendance_records MODIFY COLUMN distance_m SMALLINT UNSIGNED NULL;
+ALTER TABLE attendance_sheets MODIFY COLUMN latitude DECIMAL(10, 7) NULL;
+ALTER TABLE attendance_sheets MODIFY COLUMN longitude DECIMAL(10, 7) NULL;
+ALTER TABLE attendance_sheets MODIFY COLUMN radius_m SMALLINT UNSIGNED NULL;

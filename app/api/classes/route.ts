@@ -15,7 +15,7 @@ export async function GET() {
       [user.id],
     );
     const [sheets] = await getDatabase().execute<RowDataPacket[]>(
-      `SELECT a.id, a.class_session_id, a.title, a.code, a.radius_m, a.starts_at, a.ends_at,
+      `SELECT a.id, a.class_session_id, a.title, a.code, a.starts_at, a.ends_at,
               a.status, a.created_at,
               (SELECT COUNT(*) FROM attendance_records r WHERE r.sheet_id = a.id) AS attendee_count
        FROM attendance_sheets a

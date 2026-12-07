@@ -17,7 +17,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const group = groups[0];
     if (!group) return jsonError("Group or event not found.", 404);
     const [sheets] = await getDatabase().execute<RowDataPacket[]>(
-      `SELECT a.id, a.class_session_id, a.title, a.code, a.radius_m, a.starts_at, a.ends_at,
+      `SELECT a.id, a.class_session_id, a.title, a.code, a.starts_at, a.ends_at,
               a.status, a.created_at,
               (a.status = 'active' AND a.ends_at > UTC_TIMESTAMP(3)) AS is_open,
               (SELECT COUNT(*) FROM attendance_records r WHERE r.sheet_id = a.id) AS attendee_count

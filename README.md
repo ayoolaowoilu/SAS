@@ -29,8 +29,8 @@
 * **Accounts:** Sign up with email and password or Google, then return to your saved groups and attendance records.
 * **Shareable attendance:** Create a sheet under a group or event and share its direct link or six-character code.
 * **Registration fields:** Start with name, email, and registration number; remove any defaults or add custom fields, up to 15 total.
-* **Location radius:** Check-ins are accepted only within the configured distance of the attendance location.
-* **Live summaries:** Attendance counts refresh every five seconds, with recent check-ins on the dashboard and downloadable CSV reports.
+* **Check-in options:** Attendees can use a shareable link or scan a live rotating QR code; neither requires device location permission.
+* **Live summaries:** Attendance counts refresh every five seconds, with check-in methods and optional approximate network areas in downloadable CSV reports.
 * **MySQL storage:** Accounts, groups, attendance sheets, custom answers, and records are stored in MySQL.
 * **Protected dashboard:** Attendance management and reports require a signed-in account; attendee check-in links stay public.
 * **Type-Safe Architecture:** Built with strict TypeScript and React to ensure rock-solid performance and developer ergonomics.
@@ -121,17 +121,24 @@ ALTER TABLE attendance_records MODIFY attendee_name VARCHAR(120) NULL;
 ALTER TABLE attendance_records MODIFY attendee_email VARCHAR(254) NULL;
 ```
 
-For QR check-ins that do not use GPS, make the saved distance optional on existing installations:
+Upgrade an existing database once to support link/QR check-ins and optional Vercel IP-area labels:
 
 ```sql
 ALTER TABLE attendance_records MODIFY COLUMN distance_m SMALLINT UNSIGNED NULL;
+ALTER TABLE attendance_records ADD COLUMN check_in_method VARCHAR(16) NOT NULL DEFAULT 'GPS';
+ALTER TABLE attendance_records ADD COLUMN ip_area VARCHAR(200) NULL;
+ALTER TABLE attendance_sheets MODIFY COLUMN latitude DECIMAL(10, 7) NULL;
+ALTER TABLE attendance_sheets MODIFY COLUMN longitude DECIMAL(10, 7) NULL;
+ALTER TABLE attendance_sheets MODIFY COLUMN radius_m SMALLINT UNSIGNED NULL;
 ```
 
 New attendance sheets store their field configuration with a version marker in `custom_fields`; existing sheets continue using their original required name and email fields. The existing per-sheet unique email index still prevents duplicate check-ins when an email is collected.
 
-### Location check-in note
+### Check-in and area note
 
-Location access requires HTTPS in production (localhost is allowed for development). The default radius is 30 m (about 98 ft), measured from the captured point; that covers about 60 m across. One metre is about 3.28 ft. Organizers can set a 10–10,000 m radius. GPS check-in uses high-accuracy browser location and requires reported accuracy no worse than the smaller of the radius and 100 m. A live QR code is also shown on open attendance sheets; it rotates every 15 seconds, and signed QR tokens expire after about one minute. Attendees scan it with their phone camera and submit the form without needing GPS. QR check-ins have no distance measurement in the report. A QR screenshot or live share can still be passed on while its token is valid, so this is a practical presence check, not tamper-proof identity verification. Organizers and attendees can open GPS locations in Google Maps or OpenStreetMap, and owners can recenter an existing sheet from its summary.
+No GPS or browser location permission is requested. On Vercel, the app may use platform-provided city, region, and country headers to attach an approximate public-IP area to a check-in. The area may be unavailable or inaccurate (for example with VPNs or mobile-carrier routing); it is informational only and never blocks check-in. The app does not send IP addresses to a geolocation provider or store raw IP addresses or IP-derived coordinates. Existing GPS values are preserved as legacy records.
+
+Open attendance sheets show a rotating QR code that refreshes every 15 seconds; signed tokens expire after about one minute. A link remains available for check-in as well. A QR screenshot or shared link can still be passed on, so these options are practical check-in methods, not proof of identity or exact physical presence.
 
 ---
 

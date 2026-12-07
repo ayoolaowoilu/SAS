@@ -18,7 +18,6 @@ interface AttendanceSheet {
   class_session_id: string;
   title: string;
   code: string;
-  radius_m: number;
   starts_at: string;
   ends_at: string;
   status: "active" | "closed";
@@ -135,7 +134,6 @@ export default function GroupDetailClient({ groupId }: { groupId: string }) {
                           <div className="sheet-meta">
                             <span>Code <span className="code-badge">{sheet.code}</span></span>
                             <span>{sheet.attendee_count} {sheet.attendee_count === 1 ? "check-in" : "check-ins"}</span>
-                            <span>{sheet.radius_m} m radius</span>
                             <span>Created {new Date(sheet.created_at).toLocaleDateString()}</span>
                           </div>
                         </div>

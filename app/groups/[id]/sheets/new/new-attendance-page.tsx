@@ -4,18 +4,11 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "../../../../components/navbar";
-import LocationRadiusPreview from "../../../../components/location-radius-preview";
 import {
   DEFAULT_ATTENDANCE_FIELDS,
   MAX_ATTENDANCE_FIELDS,
   type AttendanceField,
 } from "../../../../lib/attendance-fields";
-import {
-  captureDeviceLocation,
-  getLocationAccuracyLimit,
-  type DeviceLocation,
-} from "../../../../lib/location";
-import LocationMapLinks from "../../../../components/location-map-links";
 
 interface Group {
   id: string;
@@ -28,14 +21,10 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
   const [group, setGroup] = useState<Group | null>(null);
   const [title, setTitle] = useState("");
   const [fields, setFields] = useState<AttendanceField[]>(() => DEFAULT_ATTENDANCE_FIELDS.map((field) => ({ ...field })));
-  const [radiusM, setRadiusM] = useState(30);
   const [durationMinutes, setDurationMinutes] = useState(60);
-  const [location, setLocation] = useState<DeviceLocation | null>(null);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [locating, setLocating] = useState(false);
 
   const loadGroup = useCallback(async () => {
     try {
@@ -61,46 +50,15 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
     return () => window.clearTimeout(timer);
   }, [loadGroup]);
 
-  async function captureLocation() {
-    setError("");
-    setMessage("");
-    setLocation(null);
-    setLocating(true);
-    try {
-      const location = await captureDeviceLocation({
-        targetAccuracyM: Math.min(10, accuracyLimitM),
-      });
-      setLocation(location);
-      if (location.accuracyM > accuracyLimitM) {
-        setError(`Best location fix is about ±${Math.round(location.accuracyM)} m. This radius needs a fix within ${accuracyLimitM} m; enable precise location or increase the radius.`);
-        return;
-      }
-      setMessage(`Best device location fix captured (about ±${Math.round(location.accuracyM)} m accuracy).`);
-    } catch (locationError) {
-      setError(locationError instanceof Error ? locationError.message : "Could not capture the activity location.");
-    } finally {
-      setLocating(false);
-    }
-  }
-
   async function createAttendance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!location) {
-      setError("Capture the activity location before creating the sheet.");
-      return;
-    }
-    if (location.accuracyM > accuracyLimitM) {
-      setError(`This device location needs to be within ${accuracyLimitM} m accuracy for the selected radius. Increase the radius or recapture with Precise Location enabled.`);
-      return;
-    }
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const response = await fetch(`/api/classes/${encodeURIComponent(groupId)}/attendance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, radiusM, durationMinutes, customFields: fields, ...location }),
+        body: JSON.stringify({ title, durationMinutes, customFields: fields }),
       });
       const result = await response.json() as { error?: string; code?: string };
       if (!response.ok) throw new Error(result.error || "Could not create attendance.");
@@ -130,13 +88,7 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
     setFields((currentFields) => currentFields.filter((_, fieldIndex) => fieldIndex !== index));
   }
 
-  function changeRadius(value: number) {
-    setRadiusM(value);
-    setError("");
-  }
-
   const emailEnabled = fields.some((field) => field.key === "email");
-  const accuracyLimitM = getLocationAccuracyLimit(radiusM);
 
   return (
     <div className="min-h-screen">
@@ -152,11 +104,10 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
             <header className="page-intro">
               <p className="page-kicker">{group.name}</p>
               <h1 className="page-title">Add an attendance sheet</h1>
-              <p className="page-description">Set the activity location and check-in details. The share link is ready as soon as the sheet is created.</p>
+              <p className="page-description">Set up the sheet and its registration fields. Attendees can check in from the share link or scan the rotating QR code.</p>
             </header>
 
             {error && <p className="status-message status-message--error" role="alert">{error}</p>}
-            {message && <p className="status-message" role="status">{message}</p>}
 
             <form onSubmit={createAttendance} className="panel form-stack">
               <label className="form-field">
@@ -165,28 +116,12 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
               </label>
 
               <label className="form-field">
-                Radius from the activity centre (metres)
-                <input className="form-control" type="number" min={10} max={10000} value={radiusM} onChange={(event) => changeRadius(Number(event.target.value))} required />
-                <span className="form-note">Classroom default: 30 m radius, about 98 ft from the centre and 60 m across. 1 metre is about 3.28 feet. Location accuracy must be no worse than the radius (maximum 100 m).</span>
-                <input className="radius-slider" type="range" min={10} max={10000} step={10} value={radiusM} onChange={(event) => changeRadius(Number(event.target.value))} aria-label="Attendance radius in metres" />
-                <span className="range-labels"><span>10 m</span><span>10,000 m</span></span>
-              </label>
-              <label className="form-field">
                 Open for (minutes)
                 <input className="form-control" type="number" min={5} max={720} value={durationMinutes} onChange={(event) => setDurationMinutes(Number(event.target.value))} required />
                 <span className="form-note">Check-in closes automatically when time runs out.</span>
               </label>
 
-              <button type="button" className="button button-secondary button-block" onClick={captureLocation} disabled={locating}>
-                {locating ? <><span className="button-spinner" aria-hidden="true" /> Finding your location…</> : location ? "Location captured · capture again" : "Use my current location"}
-              </button>
-              <p className="form-note">Capture your location at the activity with Precise Location enabled. Laptops without GPS may only provide an approximate position. Attendees must be within the selected radius to check in.</p>
-              {location ? (
-                <>
-                  <LocationRadiusPreview radiusM={radiusM} accuracyM={location.accuracyM} />
-                  <LocationMapLinks activityLocation={location} />
-                </>
-              ) : <p className="form-note">Capture your location to preview coverage and open it in a map.</p>}
+              <p className="form-note">Vercel may attach an approximate area based on each attendee’s public IP. It is informational only and is not used to approve or block check-ins. A live QR code is available from the attendance summary.</p>
 
               <section className="attendee-fields-section" aria-labelledby="attendee-fields-title">
                 <div className="custom-fields-header">
@@ -233,7 +168,7 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
 
               <div className="button-row page-form-actions">
                 <Link href={`/groups/${groupId}`} className="button button-secondary">Cancel</Link>
-                <button type="submit" className="button button-primary" disabled={busy || !location || location.accuracyM > accuracyLimitM}>
+                <button type="submit" className="button button-primary" disabled={busy}>
                   {busy ? "Creating sheet…" : "Create attendance sheet"}
                 </button>
               </div>

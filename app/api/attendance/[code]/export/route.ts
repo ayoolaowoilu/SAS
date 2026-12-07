@@ -19,7 +19,7 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
     const { code: rawCode } = await context.params;
     const code = rawCode.toUpperCase();
     const [sheets] = await getDatabase().execute<RowDataPacket[]>(
-      `SELECT a.id, a.title, a.radius_m, a.status, a.ends_at, a.custom_fields,
+      `SELECT a.id, a.title, a.status, a.ends_at, a.custom_fields,
               c.name AS group_name, c.course_code AS reference_code, c.lecturer_id
        FROM attendance_sheets a
        JOIN class_sessions c ON c.id = a.class_session_id
@@ -31,7 +31,7 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
     const fieldSchema = parseAttendanceFieldSchema(sheet.custom_fields);
     const fields = fieldSchema.fields;
     const [rows] = await getDatabase().execute<RowDataPacket[]>(
-      `SELECT attendee_name, attendee_email, checked_in_at, distance_m, custom_answers
+      `SELECT attendee_name, attendee_email, checked_in_at, distance_m, check_in_method, ip_area, custom_answers
        FROM attendance_records WHERE sheet_id = ? ORDER BY checked_in_at ASC`,
       [sheet.id],
     );
@@ -40,20 +40,18 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
       [csvCell("Group or event"), csvCell(sheet.group_name)].join(","),
       [csvCell("Reference"), csvCell(sheet.reference_code)].join(","),
       [csvCell("Share code"), csvCell(code)].join(","),
-      [csvCell("Location radius"), csvCell(`${sheet.radius_m} metres`)].join(","),
       [csvCell("Status"), csvCell(sheet.status === "active" && new Date(sheet.ends_at).getTime() > Date.now() ? "Open" : "Closed")].join(","),
       [csvCell("Attendees"), csvCell(rows.length)].join(","),
       "",
       (fieldSchema.version === 1
-        ? ["Name", "Email", "Checked in (UTC)", "Distance from activity location (m)", "Verification method", ...fields.map((field) => field.label)]
-        : [...fields.map((field) => field.label), "Checked in (UTC)", "Distance from activity location (m)", "Verification method"]
+        ? ["Name", "Email", "Checked in (UTC)", "Legacy GPS distance (m)", "Check-in method", "Approximate IP area", ...fields.map((field) => field.label)]
+        : [...fields.map((field) => field.label), "Checked in (UTC)", "Legacy GPS distance (m)", "Check-in method", "Approximate IP area"]
       ).map(csvCell).join(","),
       ...rows.map((row) => {
         const answers = parseAttendanceAnswers(row.custom_answers, fields.length);
-        const verificationMethod = row.distance_m === null ? "QR" : "GPS";
         const values = fieldSchema.version === 1
-          ? [row.attendee_name, row.attendee_email, row.checked_in_at, row.distance_m, verificationMethod, ...answers]
-          : [...answers, row.checked_in_at, row.distance_m, verificationMethod];
+          ? [row.attendee_name, row.attendee_email, row.checked_in_at, row.distance_m, row.check_in_method, row.ip_area, ...answers]
+          : [...answers, row.checked_in_at, row.distance_m, row.check_in_method, row.ip_area];
         return values.map(csvCell).join(",");
       }),
     ];
