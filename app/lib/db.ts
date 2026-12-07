@@ -11,6 +11,7 @@ export function getDatabase(): Pool {
   }
 
   if (!global.sasMysqlPool) {
+    const useSsl = MYSQL_SSL === "true" || MYSQL_HOST.toLowerCase().endsWith(".tidbcloud.com");
     global.sasMysqlPool = mysql.createPool({
       host: MYSQL_HOST,
       port: Number(process.env.MYSQL_PORT || 3306),
@@ -21,7 +22,7 @@ export function getDatabase(): Pool {
       connectionLimit: 10,
       timezone: "Z",
       charset: "utf8mb4",
-      ssl: MYSQL_SSL === "true" ? { rejectUnauthorized: true } : undefined,
+      ssl: useSsl ? { rejectUnauthorized: true } : undefined,
     });
   }
 
