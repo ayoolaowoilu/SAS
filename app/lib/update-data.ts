@@ -11,6 +11,20 @@ export const UPDATE_STORAGE_KEY = "sas_last_read_update1.0";
 
 export const UPDATES: UpdateEntry[] = [
   {
+    id: "2026-12-07-workspace-flow",
+    date: "December 7, 2026",
+    tag: "Workspace flow",
+    title: "A clearer way to manage attendance",
+    summary:
+      "The dashboard now highlights recent check-ins and groups. Open a group to manage its sheets, with removable name, email, and registration-number fields on new sheets.",
+    body: [
+      "The dashboard now brings your groups, sheet totals, check-in totals, and recent activity together. Each outlined group card opens a dedicated page for that group.",
+      "Inside a group, all its attendance sheets are listed together and the Add attendance sheet action stays at the top. Creating a group and creating a sheet are now separate steps.",
+      "New sheets start with full name, email address, and registration number. Remove any defaults you do not need, mark fields required or optional, and add custom fields up to 15 fields total.",
+      "When a sheet collects an email address, it prevents duplicate check-ins with that email. If email collection is removed, email-based duplicate prevention is unavailable.",
+    ],
+  },
+  {
     id: "2026-09-05",
     date: "September 5, 2026",
     tag: "Mobile + Sharing",

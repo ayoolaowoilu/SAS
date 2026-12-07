@@ -3,7 +3,7 @@ import { getCurrentUser } from "../../../lib/auth";
 import { getDatabase } from "../../../lib/db";
 import { jsonError } from "../../../lib/http";
 import { getAttendanceRevision } from "../../../lib/redis-updates";
-import { parseAttendanceAnswers, parseAttendanceFields } from "../../../lib/attendance-fields";
+import { parseAttendanceAnswers, parseAttendanceFieldSchema } from "../../../lib/attendance-fields";
 
 export const runtime = "nodejs";
 
@@ -13,7 +13,7 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
     const code = rawCode.toUpperCase();
     if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) return jsonError("Attendance code is invalid.", 400);
     const [rows] = await getDatabase().execute<RowDataPacket[]>(
-      `SELECT a.id, a.title, a.code, a.latitude, a.longitude, a.radius_m, a.starts_at,
+      `SELECT a.id, a.class_session_id, a.title, a.code, a.latitude, a.longitude, a.radius_m, a.starts_at,
               a.ends_at, a.status, a.revision, a.custom_fields, c.name AS group_name,
               c.course_code AS reference_code, c.lecturer_id
        FROM attendance_sheets a
@@ -32,11 +32,12 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
       return Response.json({ unchanged: true, revision, isOwner });
     }
 
-    const customFields = parseAttendanceFields(sheet.custom_fields);
+    const fieldSchema = parseAttendanceFieldSchema(sheet.custom_fields);
+    const customFields = fieldSchema.fields;
     let attendees: RowDataPacket[] = [];
     if (isOwner) {
       const [records] = await getDatabase().execute<RowDataPacket[]>(
-        `SELECT attendee_name, attendee_email, checked_in_at, distance_m, custom_answers
+        `SELECT id, attendee_name, attendee_email, checked_in_at, distance_m, custom_answers
          FROM attendance_records WHERE sheet_id = ? ORDER BY checked_in_at ASC`,
         [sheet.id],
       );
@@ -55,6 +56,8 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
       revision: sheet.revision,
       reference_code: sheet.reference_code,
       group_name: sheet.group_name,
+      class_session_id: sheet.class_session_id,
+      fields_version: fieldSchema.version,
       custom_fields: customFields,
     };
     return Response.json({ sheet: publicSheet, attendees, isOwner, revision });

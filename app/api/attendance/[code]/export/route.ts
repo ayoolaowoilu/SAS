@@ -2,7 +2,7 @@ import type { RowDataPacket } from "mysql2";
 import { getCurrentUser } from "../../../../lib/auth";
 import { getDatabase } from "../../../../lib/db";
 import { jsonError } from "../../../../lib/http";
-import { parseAttendanceAnswers, parseAttendanceFields } from "../../../../lib/attendance-fields";
+import { parseAttendanceAnswers, parseAttendanceFieldSchema } from "../../../../lib/attendance-fields";
 
 export const runtime = "nodejs";
 
@@ -28,7 +28,8 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
     );
     const sheet = sheets[0];
     if (!sheet || sheet.lecturer_id !== user.id) return jsonError("Attendance sheet not found.", 404);
-    const fields = parseAttendanceFields(sheet.custom_fields);
+    const fieldSchema = parseAttendanceFieldSchema(sheet.custom_fields);
+    const fields = fieldSchema.fields;
     const [rows] = await getDatabase().execute<RowDataPacket[]>(
       `SELECT attendee_name, attendee_email, checked_in_at, distance_m, custom_answers
        FROM attendance_records WHERE sheet_id = ? ORDER BY checked_in_at ASC`,
@@ -43,14 +44,17 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
       [csvCell("Status"), csvCell(sheet.status === "active" && new Date(sheet.ends_at).getTime() > Date.now() ? "Open" : "Closed")].join(","),
       [csvCell("Attendees"), csvCell(rows.length)].join(","),
       "",
-      ["Name", "Email", "Checked in (UTC)", "Distance from activity location (m)", ...fields.map((field) => field.label)].map(csvCell).join(","),
-      ...rows.map((row) => [
-        row.attendee_name,
-        row.attendee_email,
-        row.checked_in_at,
-        row.distance_m,
-        ...parseAttendanceAnswers(row.custom_answers, fields.length),
-      ].map(csvCell).join(",")),
+      (fieldSchema.version === 1
+        ? ["Name", "Email", "Checked in (UTC)", "Distance from activity location (m)", ...fields.map((field) => field.label)]
+        : [...fields.map((field) => field.label), "Checked in (UTC)", "Distance from activity location (m)"]
+      ).map(csvCell).join(","),
+      ...rows.map((row) => {
+        const answers = parseAttendanceAnswers(row.custom_answers, fields.length);
+        const values = fieldSchema.version === 1
+          ? [row.attendee_name, row.attendee_email, row.checked_in_at, row.distance_m, ...answers]
+          : [...answers, row.checked_in_at, row.distance_m];
+        return values.map(csvCell).join(",");
+      }),
     ];
     return new Response(`\uFEFF${lines.join("\r\n")}`, {
       headers: {

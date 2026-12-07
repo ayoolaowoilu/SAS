@@ -6,7 +6,7 @@ export default function Footer() {
   const router = useRouter();
 
   return (
-    <footer style={{ borderTop: "1px solid #f0f0f0", backgroundColor: "#ffffff" }}>
+    <footer style={{ borderTop: "1px solid var(--line)", backgroundColor: "var(--surface)" }}>
       <div
         style={{
           maxWidth: "900px",
@@ -26,15 +26,15 @@ export default function Footer() {
           onClick={() => router.push("/")}
         >
           <SASLogo />
-          <span style={{ fontSize: "0.95rem", fontWeight: 700, color: "#000000", letterSpacing: "-0.02em" }}>
+          <span style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--foreground)", letterSpacing: "-0.02em" }}>
             SAS
           </span>
         </div>
 
         {/* Center: Made with love (hidden on very small screens if necessary) */}
-        <p style={{ fontSize: "0.8rem", color: "#888888", margin: 0, display: "flex", alignItems: "center", gap: "0.3rem" }}>
+        <p style={{ fontSize: "0.8rem", color: "var(--muted)", margin: 0, display: "flex", alignItems: "center", gap: "0.3rem" }}>
           Made with
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="#222222" stroke="none">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--foreground)" stroke="none">
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
           </svg>
           by the SAS team
@@ -47,13 +47,13 @@ export default function Footer() {
             { href: "https://x.com/reflex_the_one", icon: "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" }
           ].map((social, i) => (
             <a key={i} href={social.href} target="_blank" rel="noopener noreferrer" style={socialStyle}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="#ffffff" stroke="none"><path d={social.icon} /></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--primary-foreground)" stroke="none"><path d={social.icon} /></svg>
             </a>
           ))}
           
-          <div style={{ width: "1px", height: "16px", backgroundColor: "#e5e5e5" }} />
+          <div style={{ width: "1px", height: "16px", backgroundColor: "var(--line)" }} />
           
-          <p style={{ fontSize: "0.75rem", color: "#aaaaaa" }}>&copy; {new Date().getFullYear()}</p>
+          <p style={{ fontSize: "0.75rem", color: "var(--muted)" }}>&copy; {new Date().getFullYear()}</p>
         </div>
       </div>
 
@@ -67,6 +67,6 @@ export default function Footer() {
 }
 
 const socialStyle = {
-  width: "28px", height: "28px", borderRadius: "50%", backgroundColor: "#000000",
+  width: "28px", height: "28px", borderRadius: "50%", backgroundColor: "var(--primary)",
   display: "flex", alignItems: "center", justifyContent: "center", transition: "opacity 0.2s"
 };

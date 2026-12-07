@@ -122,7 +122,7 @@ export default function FeaturesPage() {
   const router = useRouter();
 
   return (
-    <div className="w-screen min-h-screen bg-white text-black" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif" }}>
+    <div className="features-page min-h-screen" style={{ backgroundColor: "var(--background)", color: "var(--foreground)", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif" }}>
       <Navbar />
 
       <div style={{ paddingTop: "96px" }}>
@@ -140,7 +140,7 @@ export default function FeaturesPage() {
                 fontWeight: 600,
                 textTransform: "uppercase",
                 letterSpacing: "0.08em",
-                color: "#888888",
+                color: "var(--muted)",
                 marginBottom: "1rem",
               }}
             >
@@ -151,7 +151,7 @@ export default function FeaturesPage() {
                 margin: "0 0 1rem 0",
                 fontSize: "clamp(1.8rem, 5vw, 2.5rem)",
                 fontWeight: 800,
-                color: "#000000",
+                color: "var(--foreground)",
                 letterSpacing: "-0.03em",
                 lineHeight: 1.15,
               }}
@@ -162,7 +162,7 @@ export default function FeaturesPage() {
               style={{
                 margin: 0,
                 fontSize: "1rem",
-                color: "#888888",
+                color: "var(--muted)",
                 lineHeight: 1.6,
                 maxWidth: "480px",
                 marginLeft: "auto",
@@ -194,8 +194,8 @@ export default function FeaturesPage() {
                 style={{
                   padding: "1.75rem",
                   borderRadius: "0.875rem",
-                  border: "1px solid #f0f0f0",
-                  backgroundColor: "#ffffff",
+                  border: "1px solid var(--line)",
+                  backgroundColor: "var(--surface)",
                   cursor: "default",
                   transition: "box-shadow 0.2s",
                 }}
@@ -211,11 +211,11 @@ export default function FeaturesPage() {
                     width: "44px",
                     height: "44px",
                     borderRadius: "0.625rem",
-                    backgroundColor: "#fafafa",
+                    backgroundColor: "var(--surface-muted)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "#000000",
+                    color: "var(--foreground)",
                     marginBottom: "1rem",
                   }}
                 >
@@ -226,7 +226,7 @@ export default function FeaturesPage() {
                     margin: "0 0 0.5rem 0",
                     fontSize: "1rem",
                     fontWeight: 700,
-                    color: "#000000",
+                    color: "var(--foreground)",
                     letterSpacing: "-0.01em",
                   }}
                 >
@@ -236,7 +236,7 @@ export default function FeaturesPage() {
                   style={{
                     margin: 0,
                     fontSize: "0.85rem",
-                    color: "#888888",
+                    color: "var(--muted)",
                     lineHeight: 1.6,
                   }}
                 >
@@ -259,8 +259,8 @@ export default function FeaturesPage() {
               margin: "0 auto",
               padding: "3rem 2rem",
               borderRadius: "0.875rem",
-              border: "1px solid #f0f0f0",
-              backgroundColor: "#fafafa",
+              border: "1px solid var(--line)",
+              backgroundColor: "var(--surface-muted)",
             }}
           >
             <h2
@@ -268,7 +268,7 @@ export default function FeaturesPage() {
                 margin: "0 0 0.75rem 0",
                 fontSize: "1.25rem",
                 fontWeight: 700,
-                color: "#000000",
+                color: "var(--foreground)",
               }}
             >
               Ready to start tracking?
@@ -277,7 +277,7 @@ export default function FeaturesPage() {
               style={{
                 margin: "0 0 1.5rem 0",
                 fontSize: "0.9rem",
-                color: "#888888",
+                color: "var(--muted)",
               }}
             >
               Create an account to manage your attendance sheets and records.
@@ -289,8 +289,8 @@ export default function FeaturesPage() {
                 whileTap={{ scale: 0.98 }}
                 style={{
                   padding: "0.75rem 1.5rem",
-                  backgroundColor: "#000000",
-                  color: "#ffffff",
+                  backgroundColor: "var(--primary)",
+                  color: "var(--primary-foreground)",
                   fontSize: "0.9rem",
                   fontWeight: 600,
                   borderRadius: "0.5rem",
@@ -313,12 +313,12 @@ export default function FeaturesPage() {
                 whileTap={{ scale: 0.98 }}
                 style={{
                   padding: "0.75rem 1.5rem",
-                  backgroundColor: "#ffffff",
-                  color: "#000000",
+                  backgroundColor: "var(--surface)",
+                  color: "var(--foreground)",
                   fontSize: "0.9rem",
                   fontWeight: 600,
                   borderRadius: "0.5rem",
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--line)",
                   cursor: "pointer",
                   display: "inline-flex",
                   alignItems: "center",

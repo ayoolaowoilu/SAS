@@ -57,21 +57,21 @@ export default function InstallPrompt() {
         bottom: "1.5rem",
         left: "1.5rem",
         zIndex: 9999,
-        backgroundColor: "#ffffff",
+        backgroundColor: "var(--surface)",
         padding: "1rem",
         borderRadius: "0.75rem",
         boxShadow: "0 10px 25px rgba(0,0,0,0.1)",
-        border: "1px solid #f0f0f0",
+        border: "1px solid var(--line)",
       }}
     >
-      <p style={{ margin: "0 0 0.5rem 0", fontSize: "0.9rem", color: "#333" }}>
+      <p style={{ margin: "0 0 0.5rem 0", fontSize: "0.9rem", color: "var(--muted-strong)" }}>
         Install SAS for a better experience?
       </p>
       <button
         onClick={handleInstallClick}
         style={{
-          backgroundColor: "#000",
-          color: "#fff",
+          backgroundColor: "var(--primary)",
+          color: "var(--primary-foreground)",
           border: "none",
           padding: "0.5rem 1rem",
           borderRadius: "0.5rem",

@@ -24,7 +24,19 @@ export async function GET() {
        ORDER BY a.created_at DESC`,
       [user.id],
     );
-    return Response.json({ classes, sheets });
+    const [recentActivity] = await getDatabase().execute<RowDataPacket[]>(
+      `SELECT r.id, r.checked_in_at, a.title AS sheet_title, a.code,
+              c.id AS class_session_id, c.name AS group_name,
+              COALESCE(NULLIF(r.attendee_name, ''), NULLIF(r.attendee_email, ''), 'Attendee') AS attendee_label
+       FROM attendance_records r
+       JOIN attendance_sheets a ON a.id = r.sheet_id
+       JOIN class_sessions c ON c.id = a.class_session_id
+       WHERE c.lecturer_id = ?
+       ORDER BY r.checked_in_at DESC
+       LIMIT 12`,
+      [user.id],
+    );
+    return Response.json({ classes, sheets, recentActivity });
   } catch (error) {
     console.error("[Groups] Could not load groups:", error);
     return jsonError("Could not load your groups.", 500);

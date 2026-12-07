@@ -54,7 +54,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           `INSERT INTO attendance_sheets
            (id, class_session_id, title, code, latitude, longitude, radius_m, starts_at, ends_at, status, custom_fields)
            VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), DATE_ADD(UTC_TIMESTAMP(3), INTERVAL ? MINUTE), 'active', ?)`,
-          [randomUUID(), classId, title, code, latitude, longitude, radiusM, durationMinutes, JSON.stringify(customFields)],
+          [randomUUID(), classId, title, code, latitude, longitude, radiusM, durationMinutes, JSON.stringify({ version: 2, fields: customFields })],
         );
         inserted = true;
       } catch (error) {

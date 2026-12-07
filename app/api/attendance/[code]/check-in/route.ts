@@ -3,7 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { getDatabase } from "../../../../lib/db";
 import { jsonError, readJson } from "../../../../lib/http";
 import { publishAttendanceRevision } from "../../../../lib/redis-updates";
-import { parseAttendanceFields } from "../../../../lib/attendance-fields";
+import { parseAttendanceFieldSchema } from "../../../../lib/attendance-fields";
 
 export const runtime = "nodejs";
 
@@ -19,14 +19,12 @@ function distanceInMetres(lat1: number, lon1: number, lat2: number, lon2: number
 
 export async function POST(request: Request, context: { params: Promise<{ code: string }> }) {
   const body = await readJson(request);
-  const name = typeof body?.name === "string" ? body.name.trim() : "";
-  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const legacyName = typeof body?.name === "string" ? body.name.trim() : "";
+  const legacyEmail = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const latitude = body?.latitude;
   const longitude = body?.longitude;
   const rawAnswers = body?.customAnswers;
   const customAnswers = rawAnswers === undefined ? [] : rawAnswers;
-  if (name.length < 2 || name.length > 120) return jsonError("Enter your name (2 to 120 characters).", 400);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return jsonError("Enter a valid email address.", 400);
   if (!Array.isArray(customAnswers) || customAnswers.some((answer) => typeof answer !== "string" || answer.length > 500)) {
     return jsonError("Custom answers must be text of 500 characters or fewer.", 400);
   }
@@ -57,7 +55,8 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
         await connection.rollback();
         return jsonError("This attendance sheet is closed.", 410);
       }
-      const fields = parseAttendanceFields(sheet.custom_fields);
+      const fieldSchema = parseAttendanceFieldSchema(sheet.custom_fields);
+      const fields = fieldSchema.fields;
       if (customAnswers.length !== fields.length) {
         await connection.rollback();
         return jsonError("Complete the custom fields for this attendance sheet.", 400);
@@ -66,6 +65,42 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
       if (fields.some((field, index) => field.required && !answers[index])) {
         await connection.rollback();
         return jsonError("Complete all required custom fields before checking in.", 400);
+      }
+      let attendeeName: string | null;
+      let attendeeEmail: string | null;
+      if (fieldSchema.version === 1) {
+        if (legacyName.length < 2 || legacyName.length > 120) {
+          await connection.rollback();
+          return jsonError("Enter your name (2 to 120 characters).", 400);
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(legacyEmail) || legacyEmail.length > 254) {
+          await connection.rollback();
+          return jsonError("Enter a valid email address.", 400);
+        }
+        attendeeName = legacyName;
+        attendeeEmail = legacyEmail;
+      } else {
+        const nameIndex = fields.findIndex((field) => field.key === "name");
+        const emailIndex = fields.findIndex((field) => field.key === "email");
+        const registrationNumberIndex = fields.findIndex((field) => field.key === "registration_number");
+        if (emailIndex >= 0) answers[emailIndex] = answers[emailIndex].toLowerCase();
+        const nameValue = nameIndex >= 0 ? answers[nameIndex] : "";
+        const emailValue = emailIndex >= 0 ? answers[emailIndex] : "";
+        const registrationNumber = registrationNumberIndex >= 0 ? answers[registrationNumberIndex] : "";
+        if (nameValue && (nameValue.length < 2 || nameValue.length > 120)) {
+          await connection.rollback();
+          return jsonError("Name must be between 2 and 120 characters.", 400);
+        }
+        if (emailValue && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue) || emailValue.length > 254)) {
+          await connection.rollback();
+          return jsonError("Enter a valid email address.", 400);
+        }
+        if (registrationNumber.length > 120) {
+          await connection.rollback();
+          return jsonError("Registration number must be 120 characters or fewer.", 400);
+        }
+        attendeeName = nameValue || null;
+        attendeeEmail = emailValue || null;
       }
       const distanceM = distanceInMetres(Number(sheet.latitude), Number(sheet.longitude), latitude, longitude);
       if (distanceM > Number(sheet.radius_m)) {
@@ -76,7 +111,7 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
       await connection.execute(
         `INSERT INTO attendance_records (id, sheet_id, attendee_name, attendee_email, checked_in_at, distance_m, custom_answers)
          VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3), ?, ?)`,
-        [randomUUID(), sheet.id, name, email, Math.round(distanceM), JSON.stringify(answers)],
+        [randomUUID(), sheet.id, attendeeName, attendeeEmail, Math.round(distanceM), JSON.stringify(answers)],
       );
       await connection.execute("UPDATE attendance_sheets SET revision = revision + 1 WHERE id = ?", [sheet.id]);
       const [revisionRows] = await connection.execute<RowDataPacket[]>(

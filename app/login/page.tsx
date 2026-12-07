@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Image from "next/image";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Navbar from "../components/navbar";
 
 export default function LoginPage() {
@@ -63,33 +64,17 @@ export default function LoginPage() {
       <Navbar />
       <main className="page-main page-main--narrow">
         <div className="auth-layout">
-          <aside className="auth-story">
-            <div className="brand">
-              <Image src="/logo.svg" alt="" width={32} height={32} />
-              <span>SAS</span>
-            </div>
-            <div className="auth-story-copy">
-              <p className="page-kicker" style={{ color: "#d0d0d0" }}>Smart Attendance System</p>
-              <h1 className="auth-story-title">Good attendance starts here.</h1>
-              <p className="auth-story-text">
-                Keep attendance organized across groups and events, share a direct check-in link, and export your summary whenever you need it.
-              </p>
-            </div>
-            <ul className="auth-feature-list">
-              <li><span aria-hidden="true">✓</span> Keep attendance records in one place</li>
-              <li><span aria-hidden="true">✓</span> Share a link or short code</li>
-              <li><span aria-hidden="true">✓</span> Download reports when you need them</li>
-            </ul>
-          </aside>
+          <Link href="/" className="auth-brand" aria-label="SAS home">
+            <Image src="/logo.svg" alt="" width={34} height={34} />
+            <span>SAS</span>
+          </Link>
 
           <section className="auth-card" aria-labelledby="auth-title">
             <div className="auth-card-heading">
-              <p className="page-kicker">{registering ? "Get started" : "Welcome back"}</p>
-              <h2 className="auth-card-title" id="auth-title">
-                {registering ? "Create your account" : "Sign in"}
-              </h2>
+              <p className="page-kicker">{registering ? "Create your account" : "Welcome back"}</p>
+              <h1 className="auth-card-title" id="auth-title">{registering ? "Get started" : "Sign in"}</h1>
               <p className="auth-card-description">
-                {registering ? "Create an account to manage your attendance sheets." : "Sign in to pick up where you left off."}
+                {registering ? "Set up your space to organize groups, events, and attendance." : "Sign in to manage your groups and attendance sheets."}
               </p>
             </div>
 

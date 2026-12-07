@@ -28,9 +28,9 @@
 
 * **Accounts:** Sign up with email and password or Google, then return to your saved groups and attendance records.
 * **Shareable attendance:** Create a sheet under a group or event and share its direct link or six-character code.
-* **Custom fields:** Collect up to 15 optional or required attendee fields on each sheet.
+* **Registration fields:** Start with name, email, and registration number; remove any defaults or add custom fields, up to 15 total.
 * **Location radius:** Check-ins are accepted only within the configured distance of the attendance location.
-* **Live summaries:** Attendance counts refresh every five seconds, with downloadable CSV reports.
+* **Live summaries:** Attendance counts refresh every five seconds, with recent check-ins on the dashboard and downloadable CSV reports.
 * **MySQL storage:** Accounts, groups, attendance sheets, custom answers, and records are stored in MySQL.
 * **Protected dashboard:** Attendance management and reports require a signed-in account; attendee check-in links stay public.
 * **Type-Safe Architecture:** Built with strict TypeScript and React to ensure rock-solid performance and developer ergonomics.
@@ -102,7 +102,7 @@ yarn dev
 
 ### Updating an existing database
 
-The `data.sql` schema creates the custom field columns for a new database. For an existing installation, run this migration once:
+If an existing installation has not yet been upgraded for custom attendee fields, run this migration once:
 
 ```sql
 ALTER TABLE attendance_sheets ADD COLUMN custom_fields JSON NULL;
@@ -113,6 +113,15 @@ ALTER TABLE attendance_records ADD COLUMN custom_answers JSON NULL;
 UPDATE attendance_records SET custom_answers = JSON_ARRAY() WHERE custom_answers IS NULL;
 ALTER TABLE attendance_records MODIFY custom_answers JSON NOT NULL;
 ```
+
+For every existing installation, run this additional migration to allow organizers to remove the default name or email fields:
+
+```sql
+ALTER TABLE attendance_records MODIFY attendee_name VARCHAR(120) NULL;
+ALTER TABLE attendance_records MODIFY attendee_email VARCHAR(254) NULL;
+```
+
+New attendance sheets store their field configuration with a version marker in `custom_fields`; existing sheets continue using their original required name and email fields. The existing per-sheet unique email index still prevents duplicate check-ins when an email is collected.
 
 ### Location check-in note
 

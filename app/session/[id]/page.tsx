@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import Navbar from "../../components/navbar";
 import ShareAttendance from "../../components/share-attendance";
 import type { AttendanceField } from "../../lib/attendance-fields";
@@ -15,12 +16,15 @@ interface Sheet {
   status: "active" | "closed";
   group_name: string;
   reference_code: string | null;
+  class_session_id: string;
+  fields_version: 1 | 2;
   custom_fields: AttendanceField[];
 }
 
 interface Attendee {
-  attendee_name: string;
-  attendee_email: string;
+  id: string;
+  attendee_name: string | null;
+  attendee_email: string | null;
   checked_in_at: string;
   distance_m: number;
   custom_answers: string[];
@@ -100,7 +104,7 @@ export default function AttendancePage() {
       const response = await fetch(`/api/attendance/${code}/check-in`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, customAnswers, ...location }),
+        body: JSON.stringify({ ...(sheet?.fields_version === 1 ? { name, email } : {}), customAnswers, ...location }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not record attendance.");
@@ -150,7 +154,7 @@ export default function AttendancePage() {
   const isOpen = sheet?.status === "active" && expiredCode !== sheet.code;
 
   return (
-    <div className="min-h-screen bg-white text-black">
+    <div className="min-h-screen">
       <Navbar />
       <main className="page-main page-main--narrow">
         {loading ? <p>Loading attendance...</p> : !sheet ? (
@@ -178,6 +182,7 @@ export default function AttendancePage() {
                     <p className="page-kicker">Live register</p>
                     <h2 className="panel-title" id="summary-title">Attendance summary</h2>
                     <p className="panel-description">Updates automatically every five seconds.</p>
+                    <Link href={`/groups/${sheet.class_session_id}`} className="group-return-link">Back to {sheet.group_name}</Link>
                   </div>
                   <div className="button-row">
                     <ShareAttendance code={code} onShared={setNotice} onError={setError} />
@@ -194,15 +199,28 @@ export default function AttendancePage() {
                 ) : (
                   <div className="attendance-table-wrap">
                     <table className="attendance-table">
-                      <thead><tr>{["Name", "Email", "Time", "Distance", ...sheet.custom_fields.map((field) => field.label)].map((heading, index) => <th key={`${heading}-${index}`}>{heading}</th>)}</tr></thead>
+                      <thead>
+                        <tr>
+                          {(sheet.fields_version === 2
+                            ? [...sheet.custom_fields.map((field) => field.label), "Time", "Distance"]
+                            : ["Name", "Email", "Time", "Distance", ...sheet.custom_fields.map((field) => field.label)]
+                          ).map((heading, index) => <th key={`${heading}-${index}`}>{heading}</th>)}
+                        </tr>
+                      </thead>
                       <tbody>{attendees.map((attendee) => (
-                        <tr key={`${attendee.attendee_email}-${attendee.checked_in_at}`}>
-                          <td data-label="Name">{attendee.attendee_name}</td>
-                          <td data-label="Email">{attendee.attendee_email}</td>
+                        <tr key={attendee.id}>
+                          {sheet.fields_version === 1 ? (
+                            <>
+                              <td data-label="Name">{attendee.attendee_name || "Not collected"}</td>
+                              <td data-label="Email">{attendee.attendee_email || "Not collected"}</td>
+                            </>
+                          ) : sheet.custom_fields.map((field, index) => (
+                            <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index] || "—"}</td>
+                          ))}
                           <td data-label="Time">{new Date(attendee.checked_in_at).toLocaleString()}</td>
                           <td data-label="Distance">{attendee.distance_m} m</td>
-                          {sheet.custom_fields.map((field, index) => (
-                            <td key={`${attendee.attendee_email}-${index}`} data-label={field.label}>{attendee.custom_answers[index]}</td>
+                          {sheet.fields_version === 1 && sheet.custom_fields.map((field, index) => (
+                            <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index]}</td>
                           ))}
                         </tr>
                       ))}</tbody>
@@ -220,22 +238,40 @@ export default function AttendancePage() {
                   <span aria-hidden="true">⌖</span>
                   <span>Allow location access to confirm you’re within {sheet.radius_m} metres of the activity location. Your exact coordinates are not shared.</span>
                 </div>
-                <label className="form-field">
-                  Full name
-                  <input className="form-control" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={120} placeholder="Your name" />
-                </label>
-                <label className="form-field">
-                  Email address
-                  <input className="form-control" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={254} placeholder="you@example.com" />
-                </label>
-                {sheet.custom_fields.map((field, index) => (
-                  <label className="form-field" key={`${index}-${field.label}`}>
+                {sheet.fields_version === 1 ? (
+                  <>
+                    <label className="form-field">
+                      Full name
+                      <input className="form-control" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={120} placeholder="Your name" />
+                    </label>
+                    <label className="form-field">
+                      Email address
+                      <input className="form-control" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={254} placeholder="you@example.com" />
+                    </label>
+                    {sheet.custom_fields.map((field, index) => (
+                      <label className="form-field" key={`${index}-${field.label}`}>
+                        {field.label}{field.required ? "" : " (optional)"}
+                        <input
+                          className="form-control"
+                          value={customAnswers[index] || ""}
+                          onChange={(event) => setCustomAnswers((answers) => answers.map((answer, answerIndex) => answerIndex === index ? event.target.value : answer))}
+                          maxLength={500}
+                          required={field.required}
+                        />
+                      </label>
+                    ))}
+                  </>
+                ) : sheet.custom_fields.map((field, index) => (
+                  <label className="form-field" key={`${field.key || "custom"}-${index}-${field.label}`}>
                     {field.label}{field.required ? "" : " (optional)"}
                     <input
                       className="form-control"
+                      type={field.key === "email" ? "email" : "text"}
+                      autoComplete={field.key === "name" ? "name" : field.key === "email" ? "email" : undefined}
                       value={customAnswers[index] || ""}
                       onChange={(event) => setCustomAnswers((answers) => answers.map((answer, answerIndex) => answerIndex === index ? event.target.value : answer))}
-                      maxLength={500}
+                      maxLength={field.key === "email" ? 254 : field.key === "name" || field.key === "registration_number" ? 120 : 500}
+                      minLength={field.key === "name" ? 2 : undefined}
                       required={field.required}
                     />
                   </label>
@@ -243,7 +279,13 @@ export default function AttendancePage() {
                 <button type="submit" className="button button-primary button-block" disabled={!isOpen || submitting || checkedIn}>
                   {checkedIn ? "You’re checked in" : submitting ? "Checking your location…" : isOpen ? "Share location & check in" : "Attendance closed"}
                 </button>
-                <p className="form-note">Your email is used to prevent duplicate check-ins for this sheet.</p>
+                <p className="form-note">
+                  {sheet.fields_version === 1
+                    ? "Your email is used to prevent duplicate check-ins for this sheet."
+                    : sheet.custom_fields.some((field) => field.key === "email")
+                      ? "Each provided email can only be used once for this sheet."
+                      : "This sheet does not collect email addresses, so duplicate check-ins aren’t automatically blocked."}
+                </p>
               </form>
             )}
           </>

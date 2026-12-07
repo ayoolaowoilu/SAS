@@ -53,8 +53,8 @@ CREATE TABLE IF NOT EXISTS attendance_sheets (
 CREATE TABLE IF NOT EXISTS attendance_records (
   id CHAR(36) NOT NULL PRIMARY KEY,
   sheet_id CHAR(36) NOT NULL,
-  attendee_name VARCHAR(120) NOT NULL,
-  attendee_email VARCHAR(254) NOT NULL,
+  attendee_name VARCHAR(120) NULL,
+  attendee_email VARCHAR(254) NULL,
   checked_in_at DATETIME(3) NOT NULL,
   distance_m SMALLINT UNSIGNED NOT NULL,
   custom_answers JSON NOT NULL,
