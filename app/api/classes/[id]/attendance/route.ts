@@ -1,0 +1,68 @@
+import { randomInt, randomUUID } from "node:crypto";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
+import { getCurrentUser } from "../../../../lib/auth";
+import { getDatabase } from "../../../../lib/db";
+import { jsonError, readJson } from "../../../../lib/http";
+import { publishAttendanceRevision } from "../../../../lib/redis-updates";
+
+export const runtime = "nodejs";
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generateCode(): string {
+  return Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
+}
+
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const body = await readJson(request);
+  const title = typeof body?.title === "string" ? body.title.trim() : "";
+  const latitude = body?.latitude;
+  const longitude = body?.longitude;
+  const radiusM = Number(body?.radiusM);
+  const durationMinutes = Number(body?.durationMinutes);
+
+  if (title.length < 2 || title.length > 160) return jsonError("Attendance title must be between 2 and 160 characters.", 400);
+  if (typeof latitude !== "number" || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+    return jsonError("Capture a valid lecturer location before creating attendance.", 400);
+  }
+  if (typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    return jsonError("Capture a valid lecturer location before creating attendance.", 400);
+  }
+  if (!Number.isInteger(radiusM) || radiusM < 10 || radiusM > 1000) return jsonError("Radius must be between 10 and 1,000 metres.", 400);
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 720) {
+    return jsonError("Duration must be between 5 minutes and 12 hours.", 400);
+  }
+
+  try {
+    const user = await getCurrentUser();
+    if (!user) return jsonError("Please sign in.", 401);
+    const { id: classId } = await context.params;
+    const [classes] = await getDatabase().execute<RowDataPacket[]>(
+      "SELECT id FROM class_sessions WHERE id = ? AND lecturer_id = ? LIMIT 1",
+      [classId, user.id],
+    );
+    if (classes.length === 0) return jsonError("Class session not found.", 404);
+
+    let code = "";
+    let inserted = false;
+    for (let attempt = 0; attempt < 5 && !inserted; attempt++) {
+      code = generateCode();
+      try {
+        await getDatabase().execute<ResultSetHeader>(
+          `INSERT INTO attendance_sheets
+           (id, class_session_id, title, code, latitude, longitude, radius_m, starts_at, ends_at, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), DATE_ADD(UTC_TIMESTAMP(3), INTERVAL ? MINUTE), 'active')`,
+          [randomUUID(), classId, title, code, latitude, longitude, radiusM, durationMinutes],
+        );
+        inserted = true;
+      } catch (error) {
+        if (!(error && typeof error === "object" && "code" in error && error.code === "ER_DUP_ENTRY")) throw error;
+      }
+    }
+    if (!inserted) return jsonError("Could not generate an attendance code. Please try again.", 503);
+    await publishAttendanceRevision(code, 0);
+    return Response.json({ code, title, radiusM, durationMinutes }, { status: 201 });
+  } catch (error) {
+    console.error("[Attendance] Could not create sheet:", error);
+    return jsonError("Could not create the attendance sheet.", 500);
+  }
+}

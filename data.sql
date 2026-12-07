@@ -1,0 +1,63 @@
+CREATE DATABASE IF NOT EXISTS sas_attendance
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE sas_attendance;
+
+CREATE TABLE IF NOT EXISTS users (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(254) NOT NULL UNIQUE,
+  password_hash VARCHAR(200) NULL,
+  created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  token_hash CHAR(64) NOT NULL PRIMARY KEY,
+  user_id CHAR(36) NOT NULL,
+  expires_at DATETIME(3) NOT NULL,
+  created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  INDEX idx_auth_sessions_expiry (expires_at),
+  CONSTRAINT fk_auth_sessions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS class_sessions (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  lecturer_id CHAR(36) NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  course_code VARCHAR(40) NULL,
+  created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  INDEX idx_class_sessions_lecturer (lecturer_id, created_at),
+  CONSTRAINT fk_class_sessions_lecturer FOREIGN KEY (lecturer_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS attendance_sheets (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  class_session_id CHAR(36) NOT NULL,
+  title VARCHAR(160) NOT NULL,
+  code CHAR(6) NOT NULL UNIQUE,
+  latitude DECIMAL(10, 7) NOT NULL,
+  longitude DECIMAL(10, 7) NOT NULL,
+  radius_m SMALLINT UNSIGNED NOT NULL,
+  starts_at DATETIME(3) NOT NULL,
+  ends_at DATETIME(3) NOT NULL,
+  status ENUM('active', 'closed') NOT NULL DEFAULT 'active',
+  revision INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  INDEX idx_attendance_class (class_session_id, created_at),
+  INDEX idx_attendance_window (status, ends_at),
+  CONSTRAINT fk_attendance_class FOREIGN KEY (class_session_id) REFERENCES class_sessions(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS attendance_records (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  sheet_id CHAR(36) NOT NULL,
+  attendee_name VARCHAR(120) NOT NULL,
+  attendee_email VARCHAR(254) NOT NULL,
+  checked_in_at DATETIME(3) NOT NULL,
+  distance_m SMALLINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_attendee_per_sheet (sheet_id, attendee_email),
+  INDEX idx_attendance_records_sheet_time (sheet_id, checked_in_at),
+  CONSTRAINT fk_attendance_records_sheet FOREIGN KEY (sheet_id) REFERENCES attendance_sheets(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

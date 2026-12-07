@@ -26,8 +26,11 @@
 
 ## Key Features
 
-* **Instant Session Joining:** Attendees can join active sessions with a single tap or click.
-* **Real-time Tracking:** Monitor check-ins live as they happen without page refreshes.
+* **Lecturer accounts:** Sign up and return to your saved classes and attendance records.
+* **Attendance codes:** Create attendance sheets under a class session and share the six-character code.
+* **Location radius:** Check-ins are accepted only within the configured distance of the lecturer's captured location.
+* **Live summaries:** Attendance counts refresh every five seconds, with downloadable CSV reports.
+* **MySQL storage:** Accounts, classes, attendance sheets, and records are stored in MySQL.
 * **Type-Safe Architecture:** Built with strict TypeScript and React to ensure rock-solid performance and developer ergonomics.
 * **Modern UI/UX:** Styled cleanly using Tailwind CSS and Framer Motion micro-interactions for a silky smooth experience.
 * **Responsive Design:** Optimized for mobile phones, tablets, and desktop displays.
@@ -44,9 +47,9 @@
 
 ## Tech Stack
 
-* **Frontend:** React, TypeScript
+* **Frontend:** React, TypeScript, Next.js
 * **Styling:** Tailwind CSS, Framer Motion
-* **Routing & State:** Next.js / React Router ecosystem
+* **Storage:** MySQL (primary); optional Redis revisions for update checks
 
 ---
 
@@ -76,7 +79,15 @@ yarn install
 ```
 
 
-3. **Run the development server**
+3. **Create the database**
+
+   Run [`data.sql`](./data.sql) in MySQL (for example, in MySQL Workbench or with `mysql -u root -p < data.sql`). This creates the database and all required tables.
+
+4. **Configure environment variables**
+
+   Copy `.env.example` to `.env.local`, then fill in your MySQL credentials. Generate `AUTH_SECRET` with `npx auth secret` and add your Google OAuth `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. In Google Cloud, add `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI (and your production callback URL when deploying). Redis is optional; if configured, set the server-side `REDIS_URL` and `REDIS_TOKEN`. Redis is not used to store attendance data. Do not expose secrets with a `NEXT_PUBLIC_` prefix. If you previously used `NEXT_PUBLIC_REDIS_TOKEN`, rotate it because it may have been exposed to browsers.
+
+5. **Run the development server**
 ```bash
 npm run dev
 # or
@@ -85,7 +96,11 @@ yarn dev
 ```
 
 
-4. Open [http://localhost:3000](http://localhost:3000) in your browser to view the app.
+6. Open [http://localhost:3000](http://localhost:3000) in your browser. Create a lecturer account, then create a class session and attendance sheet.
+
+### Location check-in note
+
+Location access requires HTTPS in production (localhost is allowed for development). The server checks the submitted browser coordinates against the lecturer's captured coordinates and the configured radius. Browser geolocation is a proximity check, not tamper-proof proof of physical presence; clients capable of spoofing their location can bypass it.
 
 ---
 
