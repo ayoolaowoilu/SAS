@@ -7,9 +7,10 @@ import { SASLogo } from "../page";
 
 const navLinks = [
   { label: "Features", href: "/features" },
-  { label: "Join attendance", href: "/join-session" },
+  { label: "My attendance", href: "/start" },
+  { label: "Check in", href: "/join-session" },
+  { label: "Sign in", href: "/login" },
   { label: "Updates", href: "/updates" },
-  { label: "Lecturer sign in", href: "/login" },
 ];
 
 export default function Navbar() {
@@ -56,8 +57,8 @@ export default function Navbar() {
         </nav>
 
         <div className="nav-actions">
-          <Link className="button button-primary nav-cta" href="/start">
-            Lecturer dashboard
+          <Link className="button button-primary nav-cta" href="/login">
+            Sign in
           </Link>
         </div>
       </div>

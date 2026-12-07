@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <b>A modern, lightning-fast, and reliable attendance tracking platform built for modern teams and institutions.</b>
+  <b>A modern attendance tracking platform for teams, groups, and events.</b>
 </p>
 
 <p align="center">
@@ -20,17 +20,19 @@
 
 ## Overview
 
-**SAS (Smart Attendance System)** is a streamlined web application engineered to eliminate the friction of traditional roll calls. Whether you are managing a classroom, a corporate team, or workshop sessions, SAS gives you real-time tracking, seamless session management, and instant analytics with type-safe reliability.
+**SAS (Smart Attendance System)** is a streamlined web application for tracking attendance at groups, team activities, workshops, and events.
 
 ---
 
 ## Key Features
 
-* **Lecturer accounts:** Sign up and return to your saved classes and attendance records.
-* **Attendance codes:** Create attendance sheets under a class session and share the six-character code.
-* **Location radius:** Check-ins are accepted only within the configured distance of the lecturer's captured location.
+* **Accounts:** Sign up with email and password or Google, then return to your saved groups and attendance records.
+* **Shareable attendance:** Create a sheet under a group or event and share its direct link or six-character code.
+* **Custom fields:** Collect up to 15 optional or required attendee fields on each sheet.
+* **Location radius:** Check-ins are accepted only within the configured distance of the attendance location.
 * **Live summaries:** Attendance counts refresh every five seconds, with downloadable CSV reports.
-* **MySQL storage:** Accounts, classes, attendance sheets, and records are stored in MySQL.
+* **MySQL storage:** Accounts, groups, attendance sheets, custom answers, and records are stored in MySQL.
+* **Protected dashboard:** Attendance management and reports require a signed-in account; attendee check-in links stay public.
 * **Type-Safe Architecture:** Built with strict TypeScript and React to ensure rock-solid performance and developer ergonomics.
 * **Modern UI/UX:** Styled cleanly using Tailwind CSS and Framer Motion micro-interactions for a silky smooth experience.
 * **Responsive Design:** Optimized for mobile phones, tablets, and desktop displays.
@@ -96,11 +98,25 @@ yarn dev
 ```
 
 
-6. Open [http://localhost:3000](http://localhost:3000) in your browser. Create a lecturer account, then create a class session and attendance sheet.
+6. Open [http://localhost:3000](http://localhost:3000) in your browser. Create an account, then create a group or event and an attendance sheet.
+
+### Updating an existing database
+
+The `data.sql` schema creates the custom field columns for a new database. For an existing installation, run this migration once:
+
+```sql
+ALTER TABLE attendance_sheets ADD COLUMN custom_fields JSON NULL;
+UPDATE attendance_sheets SET custom_fields = JSON_ARRAY() WHERE custom_fields IS NULL;
+ALTER TABLE attendance_sheets MODIFY custom_fields JSON NOT NULL;
+
+ALTER TABLE attendance_records ADD COLUMN custom_answers JSON NULL;
+UPDATE attendance_records SET custom_answers = JSON_ARRAY() WHERE custom_answers IS NULL;
+ALTER TABLE attendance_records MODIFY custom_answers JSON NOT NULL;
+```
 
 ### Location check-in note
 
-Location access requires HTTPS in production (localhost is allowed for development). The server checks the submitted browser coordinates against the lecturer's captured coordinates and the configured radius. Browser geolocation is a proximity check, not tamper-proof proof of physical presence; clients capable of spoofing their location can bypass it.
+Location access requires HTTPS in production (localhost is allowed for development). Organizers can set a 10–10,000 m radius (50 m is a useful starting point for a classroom); the dashboard shows a local schematic coverage outline centered on the captured location. On check-in, the server uses the Haversine formula to compare the attendee's coordinates with that center and rejects distances beyond the configured radius. Browser geolocation is a proximity check, not tamper-proof proof of physical presence; clients capable of spoofing their location can bypass it.
 
 ---
 

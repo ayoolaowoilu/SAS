@@ -69,15 +69,15 @@ export default function LoginPage() {
               <span>SAS</span>
             </div>
             <div className="auth-story-copy">
-              <p className="page-kicker" style={{ color: "#bfcfff" }}>Smart Attendance System</p>
+              <p className="page-kicker" style={{ color: "#d0d0d0" }}>Smart Attendance System</p>
               <h1 className="auth-story-title">Good attendance starts here.</h1>
               <p className="auth-story-text">
-                Keep every class register organized, share a simple check-in code, and export your summary whenever you need it.
+                Keep attendance organized across groups and events, share a direct check-in link, and export your summary whenever you need it.
               </p>
             </div>
             <ul className="auth-feature-list">
-              <li><span aria-hidden="true">✓</span> Keep class records in one place</li>
-              <li><span aria-hidden="true">✓</span> Share attendance with a short code</li>
+              <li><span aria-hidden="true">✓</span> Keep attendance records in one place</li>
+              <li><span aria-hidden="true">✓</span> Share a link or short code</li>
               <li><span aria-hidden="true">✓</span> Download reports when you need them</li>
             </ul>
           </aside>
@@ -89,12 +89,19 @@ export default function LoginPage() {
                 {registering ? "Create your account" : "Sign in"}
               </h2>
               <p className="auth-card-description">
-                {registering ? "Create an account to start managing your classes." : "Sign in to pick up where you left off."}
+                {registering ? "Create an account to manage your attendance sheets." : "Sign in to pick up where you left off."}
               </p>
             </div>
 
             <button type="button" className="button button-secondary google-button" onClick={handleGoogleSignIn} disabled={busy !== null}>
-              {busy === "google" ? <span className="button-spinner" aria-hidden="true" /> : <span className="google-mark" aria-hidden="true">G</span>}
+              {busy === "google" ? <span className="button-spinner" aria-hidden="true" /> : (
+                <svg className="google-icon" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+                  <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-2 4.6-4.2 6v5.1h6.8c4-3.7 6-9.2 6-14.8z" />
+                  <path fill="#34A853" d="M24 44c5.4 0 9.9-1.8 13.2-4.8l-6.8-5.1c-1.9 1.3-4.3 2-6.4 2-5 0-9.3-3.4-10.9-8h-7v5.2C9.4 39.5 16.2 44 24 44z" />
+                  <path fill="#FBBC05" d="M13.1 28.1c-.4-1.2-.7-2.5-.7-3.9s.3-2.7.7-3.9v-5.2h-7c-1.4 2.7-2.1 5.8-2.1 9.1s.8 6.4 2.1 9.1l7-5.2z" />
+                  <path fill="#EA4335" d="M24 12.3c2.9 0 5.5 1 7.5 2.9l5.6-5.6C33.9 6.4 29.4 4.5 24 4.5c-7.8 0-14.6 4.5-17.9 11.1l7 5.2c1.6-4.6 5.9-8 10.9-8z" />
+                </svg>
+              )}
               Continue with Google
             </button>
 
@@ -129,7 +136,7 @@ export default function LoginPage() {
                 {registering ? "Sign in" : "Create an account"}
               </button>
             </p>
-            <p className="auth-security-note">By continuing, your account and class records are stored securely in your attendance workspace.</p>
+            <p className="auth-security-note">By continuing, your account and attendance records are stored securely in your workspace.</p>
           </section>
         </div>
       </main>

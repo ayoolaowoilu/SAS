@@ -3,6 +3,7 @@ import { getCurrentUser } from "../../../lib/auth";
 import { getDatabase } from "../../../lib/db";
 import { jsonError } from "../../../lib/http";
 import { getAttendanceRevision } from "../../../lib/redis-updates";
+import { parseAttendanceAnswers, parseAttendanceFields } from "../../../lib/attendance-fields";
 
 export const runtime = "nodejs";
 
@@ -13,7 +14,8 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
     if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) return jsonError("Attendance code is invalid.", 400);
     const [rows] = await getDatabase().execute<RowDataPacket[]>(
       `SELECT a.id, a.title, a.code, a.latitude, a.longitude, a.radius_m, a.starts_at,
-              a.ends_at, a.status, a.revision, c.name AS class_name, c.course_code, c.lecturer_id
+              a.ends_at, a.status, a.revision, a.custom_fields, c.name AS group_name,
+              c.course_code AS reference_code, c.lecturer_id
        FROM attendance_sheets a
        JOIN class_sessions c ON c.id = a.class_session_id
        WHERE a.code = ? LIMIT 1`,
@@ -23,21 +25,25 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
     if (!sheet) return jsonError("Attendance sheet not found.", 404);
 
     const user = await getCurrentUser();
-    const isLecturer = Boolean(user && user.id === sheet.lecturer_id);
+    const isOwner = Boolean(user && user.id === sheet.lecturer_id);
     const revision = await getAttendanceRevision(code);
     const since = new URL(request.url).searchParams.get("since");
-    if (isLecturer && revision && since === revision && String(sheet.revision) === revision) {
-      return Response.json({ unchanged: true, revision, isLecturer });
+    if (isOwner && revision && since === revision && String(sheet.revision) === revision) {
+      return Response.json({ unchanged: true, revision, isOwner });
     }
 
+    const customFields = parseAttendanceFields(sheet.custom_fields);
     let attendees: RowDataPacket[] = [];
-    if (isLecturer) {
+    if (isOwner) {
       const [records] = await getDatabase().execute<RowDataPacket[]>(
-        `SELECT attendee_name, attendee_email, checked_in_at, distance_m
+        `SELECT attendee_name, attendee_email, checked_in_at, distance_m, custom_answers
          FROM attendance_records WHERE sheet_id = ? ORDER BY checked_in_at ASC`,
         [sheet.id],
       );
-      attendees = records;
+      attendees = records.map((record) => ({
+        ...record,
+        custom_answers: parseAttendanceAnswers(record.custom_answers, customFields.length),
+      }));
     }
     const publicSheet = {
       title: sheet.title,
@@ -47,10 +53,11 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
       ends_at: sheet.ends_at,
       status: sheet.status,
       revision: sheet.revision,
-      class_name: sheet.class_name,
-      course_code: sheet.course_code,
+      reference_code: sheet.reference_code,
+      group_name: sheet.group_name,
+      custom_fields: customFields,
     };
-    return Response.json({ sheet: publicSheet, attendees, isLecturer, revision });
+    return Response.json({ sheet: publicSheet, attendees, isOwner, revision });
   } catch (error) {
     console.error("[Attendance] Could not load sheet:", error);
     return jsonError("Could not load this attendance sheet.", 500);

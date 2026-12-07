@@ -4,6 +4,7 @@ import { getCurrentUser } from "../../../../lib/auth";
 import { getDatabase } from "../../../../lib/db";
 import { jsonError, readJson } from "../../../../lib/http";
 import { publishAttendanceRevision } from "../../../../lib/redis-updates";
+import { normalizeAttendanceFields } from "../../../../lib/attendance-fields";
 
 export const runtime = "nodejs";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -19,15 +20,17 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const longitude = body?.longitude;
   const radiusM = Number(body?.radiusM);
   const durationMinutes = Number(body?.durationMinutes);
+  const customFields = normalizeAttendanceFields(body?.customFields ?? []);
 
   if (title.length < 2 || title.length > 160) return jsonError("Attendance title must be between 2 and 160 characters.", 400);
+  if (!customFields) return jsonError("Add up to 15 custom fields, each with a label of 1 to 80 characters.", 400);
   if (typeof latitude !== "number" || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
-    return jsonError("Capture a valid lecturer location before creating attendance.", 400);
+    return jsonError("Capture a valid attendance location before creating the sheet.", 400);
   }
   if (typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-    return jsonError("Capture a valid lecturer location before creating attendance.", 400);
+    return jsonError("Capture a valid attendance location before creating the sheet.", 400);
   }
-  if (!Number.isInteger(radiusM) || radiusM < 10 || radiusM > 1000) return jsonError("Radius must be between 10 and 1,000 metres.", 400);
+  if (!Number.isInteger(radiusM) || radiusM < 10 || radiusM > 10000) return jsonError("Radius must be between 10 and 10,000 metres.", 400);
   if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 720) {
     return jsonError("Duration must be between 5 minutes and 12 hours.", 400);
   }
@@ -40,7 +43,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       "SELECT id FROM class_sessions WHERE id = ? AND lecturer_id = ? LIMIT 1",
       [classId, user.id],
     );
-    if (classes.length === 0) return jsonError("Class session not found.", 404);
+    if (classes.length === 0) return jsonError("Group or event not found.", 404);
 
     let code = "";
     let inserted = false;
@@ -49,9 +52,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       try {
         await getDatabase().execute<ResultSetHeader>(
           `INSERT INTO attendance_sheets
-           (id, class_session_id, title, code, latitude, longitude, radius_m, starts_at, ends_at, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), DATE_ADD(UTC_TIMESTAMP(3), INTERVAL ? MINUTE), 'active')`,
-          [randomUUID(), classId, title, code, latitude, longitude, radiusM, durationMinutes],
+           (id, class_session_id, title, code, latitude, longitude, radius_m, starts_at, ends_at, status, custom_fields)
+           VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), DATE_ADD(UTC_TIMESTAMP(3), INTERVAL ? MINUTE), 'active', ?)`,
+          [randomUUID(), classId, title, code, latitude, longitude, radiusM, durationMinutes, JSON.stringify(customFields)],
         );
         inserted = true;
       } catch (error) {

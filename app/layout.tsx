@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "SAS - Smart Attendance System",
-  description: "Effortless, accurate, and real-time attendance tracking. Built for modern teams, classrooms, and organizations.",
+  description: "Effortless, accurate, and real-time attendance tracking for teams, groups, and events.",
   icons: {
     icon: "/logo.svg",
     shortcut: "/logo.svg",

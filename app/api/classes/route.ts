@@ -26,8 +26,8 @@ export async function GET() {
     );
     return Response.json({ classes, sheets });
   } catch (error) {
-    console.error("[Classes] Could not load classes:", error);
-    return jsonError("Could not load your classes.", 500);
+    console.error("[Groups] Could not load groups:", error);
+    return jsonError("Could not load your groups.", 500);
   }
 }
 
@@ -35,8 +35,8 @@ export async function POST(request: Request) {
   const body = await readJson(request);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   const courseCode = typeof body?.courseCode === "string" ? body.courseCode.trim() : "";
-  if (name.length < 2 || name.length > 160) return jsonError("Class name must be between 2 and 160 characters.", 400);
-  if (courseCode.length > 40) return jsonError("Course code must be 40 characters or fewer.", 400);
+  if (name.length < 2 || name.length > 160) return jsonError("Group or event name must be between 2 and 160 characters.", 400);
+  if (courseCode.length > 40) return jsonError("Reference code must be 40 characters or fewer.", 400);
 
   try {
     const user = await getCurrentUser();
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     );
     return Response.json({ id, name, course_code: courseCode || null }, { status: 201 });
   } catch (error) {
-    console.error("[Classes] Could not create class:", error);
-    return jsonError("Could not create the class session.", 500);
+    console.error("[Groups] Could not create group:", error);
+    return jsonError("Could not create the group or event.", 500);
   }
 }

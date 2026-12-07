@@ -17,9 +17,9 @@ export default function JoinSessionPage() {
     <div className="min-h-screen">
       <Navbar />
       <main className="page-main page-main--narrow">
-        <p className="page-kicker">Student check-in</p>
-        <h1 className="page-title">Join attendance</h1>
-        <p className="page-description">Enter the code your lecturer shared. You’ll be asked to allow location access before checking in.</p>
+        <p className="page-kicker">Attendee check-in</p>
+        <h1 className="page-title">Check in to attendance</h1>
+        <p className="page-description">Enter the attendance code you were given. You’ll be asked to allow location access before checking in.</p>
 
         <form onSubmit={submit} className="join-card form-stack">
           <label className="form-field" htmlFor="attendance-code">

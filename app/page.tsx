@@ -39,7 +39,7 @@ export default function SASLandingPage() {
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
           style={{ fontSize: '1.1rem', color: '#555', marginBottom: '2.5rem', maxWidth: '500px' }}
         >
-          Effortless, accurate, and real-time attendance tracking for modern teams and classrooms.
+          Effortless, accurate, and real-time attendance tracking for teams, groups, and events.
         </motion.p>
 
         {/* Latest Update — always shows the newest entry from lib/updates-data.ts */}
@@ -84,7 +84,7 @@ export default function SASLandingPage() {
       {latest.summary}
     </div>
   </div>
-  <span style={{ fontSize: '0.9rem', color: '#0ea5e9', flexShrink: 0 }}>
+  <span style={{ fontSize: '0.9rem', color: '#111111', flexShrink: 0 }}>
     Read More
   </span>
 </motion.div>
@@ -95,13 +95,13 @@ export default function SASLandingPage() {
           style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}
         >
           <Button onClick={() => router.push('/start')} primary>Get Started</Button>
-          <Button onClick={() => router.push('/join-session')}>Join Session</Button>
+          <Button onClick={() => router.push('/join-session')}>Check In</Button>
           <Button onClick={() => router.push('/features')}>Features</Button>
         </motion.div>
 
         {/* Feature Pills */}
         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '3rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-          {['Real-time', 'PDF Reports', 'Secure', 'Easy Integration'].map((text) => (
+          {['Real-time', 'CSV Reports', 'Secure', 'Easy Sharing'].map((text) => (
             <span key={text} style={{ padding: '0.4rem 0.8rem', border: '1px solid #e5e5e5', borderRadius: '999px', fontSize: '0.8rem', color: '#666' }}>
               {text}
             </span>

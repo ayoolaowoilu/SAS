@@ -51,11 +51,11 @@ function UpdateCard({ update, isLatest, index }: { update: UpdateEntry; isLatest
             <span
               style={{
                 padding: "0.25rem 0.75rem",
-                backgroundColor: "#f0fff5",
+                backgroundColor: "#f0f0f0",
                 borderRadius: "2rem",
                 fontSize: "0.72rem",
                 fontWeight: 600,
-                color: "#008844",
+                color: "#222222",
                 textTransform: "uppercase",
                 letterSpacing: "0.05em",
               }}

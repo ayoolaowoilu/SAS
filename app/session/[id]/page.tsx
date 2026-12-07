@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Navbar from "../../components/navbar";
+import ShareAttendance from "../../components/share-attendance";
+import type { AttendanceField } from "../../lib/attendance-fields";
 
 interface Sheet {
   title: string;
@@ -11,8 +13,9 @@ interface Sheet {
   starts_at: string;
   ends_at: string;
   status: "active" | "closed";
-  class_name: string;
-  course_code: string | null;
+  group_name: string;
+  reference_code: string | null;
+  custom_fields: AttendanceField[];
 }
 
 interface Attendee {
@@ -20,6 +23,7 @@ interface Attendee {
   attendee_email: string;
   checked_in_at: string;
   distance_m: number;
+  custom_answers: string[];
 }
 
 export default function AttendancePage() {
@@ -27,10 +31,11 @@ export default function AttendancePage() {
   const code = (params.id || "").toUpperCase();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [attendees, setAttendees] = useState<Attendee[]>([]);
-  const [isLecturer, setIsLecturer] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const [revision, setRevision] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [customAnswers, setCustomAnswers] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -45,13 +50,14 @@ export default function AttendancePage() {
     try {
       const query = since ? `?since=${encodeURIComponent(since)}` : "";
       const response = await fetch(`/api/attendance/${code}${query}`, { cache: "no-store" });
-      const result = await response.json() as { error?: string; unchanged?: boolean; revision?: string | null; isLecturer?: boolean; sheet?: Sheet; attendees?: Attendee[] };
+      const result = await response.json() as { error?: string; unchanged?: boolean; revision?: string | null; isOwner?: boolean; sheet?: Sheet; attendees?: Attendee[] };
       if (!response.ok) throw new Error(result.error || "Could not load attendance.");
       if (result.unchanged) return;
       if (!result.sheet) throw new Error("Attendance sheet was not returned.");
       setSheet(result.sheet);
       setAttendees(result.attendees || []);
-      setIsLecturer(Boolean(result.isLecturer));
+      setIsOwner(Boolean(result.isOwner));
+      setCustomAnswers(result.sheet.custom_fields.map(() => ""));
       setRevision(result.revision ?? null);
       setError("");
     } catch (loadError) {
@@ -68,10 +74,10 @@ export default function AttendancePage() {
     return () => window.clearTimeout(timer);
   }, [loadSheet]);
   useEffect(() => {
-    if (!isLecturer) return;
+    if (!isOwner) return;
     const timer = window.setInterval(() => { void loadSheet(revision); }, 5000);
     return () => window.clearInterval(timer);
-  }, [isLecturer, loadSheet, revision]);
+  }, [isOwner, loadSheet, revision]);
 
   function getCurrentLocation(): Promise<{ latitude: number; longitude: number }> {
     return new Promise((resolve, reject) => {
@@ -94,7 +100,7 @@ export default function AttendancePage() {
       const response = await fetch(`/api/attendance/${code}/check-in`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, ...location }),
+        body: JSON.stringify({ name, email, customAnswers, ...location }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not record attendance.");
@@ -153,10 +159,10 @@ export default function AttendancePage() {
           <>
             <header className="attendance-header">
               <div>
-                <p className="page-kicker">{sheet.course_code || sheet.class_name} · {sheet.code}</p>
+                <p className="page-kicker">{sheet.reference_code || sheet.group_name} · {sheet.code}</p>
                 <h1 className="page-title">{sheet.title}</h1>
                 <p className="page-description">
-                  {isOpen ? `Check in while you’re within ${sheet.radius_m} metres of the lecturer.` : "This attendance sheet is closed."}
+                  {isOpen ? `Check in while you’re within ${sheet.radius_m} metres of the activity location.` : "This attendance sheet is closed."}
                 </p>
               </div>
               <span className={`attendance-status${isOpen ? "" : " attendance-status--closed"}`}>{isOpen ? "Open" : "Closed"}</span>
@@ -165,7 +171,7 @@ export default function AttendancePage() {
             {error && <p className="status-message status-message--error" role="alert">{error}</p>}
             {notice && <p className="status-message" role="status">{notice}</p>}
 
-            {isLecturer ? (
+            {isOwner ? (
               <section className="panel summary-panel" aria-labelledby="summary-title">
                 <div className="summary-top">
                   <div>
@@ -174,26 +180,30 @@ export default function AttendancePage() {
                     <p className="panel-description">Updates automatically every five seconds.</p>
                   </div>
                   <div className="button-row">
+                    <ShareAttendance code={code} onShared={setNotice} onError={setError} />
                     <button type="button" className="button button-secondary button-small" onClick={copyCode}>Copy code</button>
                     <a className="button button-primary button-small" href={`/api/attendance/${code}/export`}>Download CSV</a>
                     {isOpen && <button type="button" className="button button-danger button-small" onClick={closeSheet} disabled={closing}>{closing ? "Closing…" : "Close attendance"}</button>}
                   </div>
                 </div>
                 <div className="summary-count" aria-live="polite">
-                  <strong>{attendees.length}</strong><span>{attendees.length === 1 ? "student checked in" : "students checked in"}</span>
+                  <strong>{attendees.length}</strong><span>{attendees.length === 1 ? "person checked in" : "people checked in"}</span>
                 </div>
                 {attendees.length === 0 ? (
-                  <div className="empty-state">Share code <span className="code-badge">{code}</span> with your class. Check-ins will show here.</div>
+                  <div className="empty-state">Share the link or code <span className="code-badge">{code}</span> with attendees. Check-ins will show here.</div>
                 ) : (
                   <div className="attendance-table-wrap">
                     <table className="attendance-table">
-                      <thead><tr>{["Name", "Email", "Time", "Distance"].map((heading) => <th key={heading}>{heading}</th>)}</tr></thead>
+                      <thead><tr>{["Name", "Email", "Time", "Distance", ...sheet.custom_fields.map((field) => field.label)].map((heading, index) => <th key={`${heading}-${index}`}>{heading}</th>)}</tr></thead>
                       <tbody>{attendees.map((attendee) => (
                         <tr key={`${attendee.attendee_email}-${attendee.checked_in_at}`}>
                           <td data-label="Name">{attendee.attendee_name}</td>
                           <td data-label="Email">{attendee.attendee_email}</td>
                           <td data-label="Time">{new Date(attendee.checked_in_at).toLocaleString()}</td>
                           <td data-label="Distance">{attendee.distance_m} m</td>
+                          {sheet.custom_fields.map((field, index) => (
+                            <td key={`${attendee.attendee_email}-${index}`} data-label={field.label}>{attendee.custom_answers[index]}</td>
+                          ))}
                         </tr>
                       ))}</tbody>
                     </table>
@@ -203,12 +213,12 @@ export default function AttendancePage() {
             ) : (
               <form onSubmit={checkIn} className="panel form-stack" style={{ maxWidth: 520 }}>
                 <div>
-                  <p className="page-kicker">Student check-in</p>
+                  <p className="page-kicker">Attendee check-in</p>
                   <h2 className="panel-title">Mark your attendance</h2>
                 </div>
                 <div className="checkin-note">
                   <span aria-hidden="true">⌖</span>
-                  <span>Allow location access to confirm you’re within {sheet.radius_m} metres of the lecturer. Your exact coordinates are not shown to the class.</span>
+                  <span>Allow location access to confirm you’re within {sheet.radius_m} metres of the activity location. Your exact coordinates are not shared.</span>
                 </div>
                 <label className="form-field">
                   Full name
@@ -218,6 +228,18 @@ export default function AttendancePage() {
                   Email address
                   <input className="form-control" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={254} placeholder="you@example.com" />
                 </label>
+                {sheet.custom_fields.map((field, index) => (
+                  <label className="form-field" key={`${index}-${field.label}`}>
+                    {field.label}{field.required ? "" : " (optional)"}
+                    <input
+                      className="form-control"
+                      value={customAnswers[index] || ""}
+                      onChange={(event) => setCustomAnswers((answers) => answers.map((answer, answerIndex) => answerIndex === index ? event.target.value : answer))}
+                      maxLength={500}
+                      required={field.required}
+                    />
+                  </label>
+                ))}
                 <button type="submit" className="button button-primary button-block" disabled={!isOpen || submitting || checkedIn}>
                   {checkedIn ? "You’re checked in" : submitting ? "Checking your location…" : isOpen ? "Share location & check in" : "Attendance closed"}
                 </button>

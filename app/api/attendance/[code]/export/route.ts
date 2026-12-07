@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2";
 import { getCurrentUser } from "../../../../lib/auth";
 import { getDatabase } from "../../../../lib/db";
 import { jsonError } from "../../../../lib/http";
+import { parseAttendanceAnswers, parseAttendanceFields } from "../../../../lib/attendance-fields";
 
 export const runtime = "nodejs";
 
@@ -18,8 +19,8 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
     const { code: rawCode } = await context.params;
     const code = rawCode.toUpperCase();
     const [sheets] = await getDatabase().execute<RowDataPacket[]>(
-      `SELECT a.id, a.title, a.radius_m, a.status, a.ends_at,
-              c.name AS class_name, c.course_code, c.lecturer_id
+      `SELECT a.id, a.title, a.radius_m, a.status, a.ends_at, a.custom_fields,
+              c.name AS group_name, c.course_code AS reference_code, c.lecturer_id
        FROM attendance_sheets a
        JOIN class_sessions c ON c.id = a.class_session_id
        WHERE a.code = ? LIMIT 1`,
@@ -27,22 +28,29 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
     );
     const sheet = sheets[0];
     if (!sheet || sheet.lecturer_id !== user.id) return jsonError("Attendance sheet not found.", 404);
+    const fields = parseAttendanceFields(sheet.custom_fields);
     const [rows] = await getDatabase().execute<RowDataPacket[]>(
-      `SELECT attendee_name, attendee_email, checked_in_at, distance_m
+      `SELECT attendee_name, attendee_email, checked_in_at, distance_m, custom_answers
        FROM attendance_records WHERE sheet_id = ? ORDER BY checked_in_at ASC`,
       [sheet.id],
     );
     const lines = [
       [csvCell("Attendance sheet"), csvCell(sheet.title)].join(","),
-      [csvCell("Class"), csvCell(sheet.class_name)].join(","),
-      [csvCell("Course code"), csvCell(sheet.course_code)].join(","),
+      [csvCell("Group or event"), csvCell(sheet.group_name)].join(","),
+      [csvCell("Reference"), csvCell(sheet.reference_code)].join(","),
       [csvCell("Share code"), csvCell(code)].join(","),
-      [csvCell("Radius"), csvCell(`${sheet.radius_m} metres`)].join(","),
+      [csvCell("Location radius"), csvCell(`${sheet.radius_m} metres`)].join(","),
       [csvCell("Status"), csvCell(sheet.status === "active" && new Date(sheet.ends_at).getTime() > Date.now() ? "Open" : "Closed")].join(","),
       [csvCell("Attendees"), csvCell(rows.length)].join(","),
       "",
-      ["Name", "Email", "Checked in (UTC)", "Distance from lecturer (m)"].map(csvCell).join(","),
-      ...rows.map((row) => [row.attendee_name, row.attendee_email, row.checked_in_at, row.distance_m].map(csvCell).join(",")),
+      ["Name", "Email", "Checked in (UTC)", "Distance from activity location (m)", ...fields.map((field) => field.label)].map(csvCell).join(","),
+      ...rows.map((row) => [
+        row.attendee_name,
+        row.attendee_email,
+        row.checked_in_at,
+        row.distance_m,
+        ...parseAttendanceAnswers(row.custom_answers, fields.length),
+      ].map(csvCell).join(",")),
     ];
     return new Response(`\uFEFF${lines.join("\r\n")}`, {
       headers: {

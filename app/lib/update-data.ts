@@ -14,14 +14,13 @@ export const UPDATES: UpdateEntry[] = [
     id: "2026-09-05",
     date: "September 5, 2026",
     tag: "Mobile + Sharing",
-    title: "Mobile overhaul & QR code sharing",
+    title: "Mobile sharing & custom attendance fields",
     summary:
-      "SAS is now fully mobile-friendly  a scrollable attendee table, compact controls and sharing a session takes one tap with a built-in QR code.",
+      "Share a direct attendance link and collect up to 15 custom attendee fields alongside names and emails.",
     body: [
-      "SAS was built desktop-first, and it showed. On phones, the attendee table squeezed its columns into each other, buttons overlapped the class key, and the whole dashboard felt cramped.",
-      "This update reworks the entire mobile experience. The attendees table now scrolls sideways instead of squashing, every button and card is more compact, and page margins shrink so far more fits on a small screen. Nothing changed on desktop.",
-      "Sharing a session is now one tap too: a new Share Check-in card on the dashboard shows a QR code for the session link, with a Copy Link button and a downloadable QR image you can drop into slides or print for the door.",
-      "We also removed the JSON export to keep the dashboard focused — the PDF report remains the single, clean way to export attendance.",
+      "Attendance sheets can now include up to 15 custom fields. Organizers choose which fields are required, and attendees complete them when checking in.",
+      "Share a direct link to the check-in page using the device's share sheet, or copy the link when native sharing is unavailable.",
+      "Custom responses are saved with attendance records, shown in the owner-only summary, and included in CSV exports.",
     ],
   },
   {
@@ -30,11 +29,10 @@ export const UPDATES: UpdateEntry[] = [
     tag: "Customization",
     title: "Choose the details you want to collect",
     summary:
-      "When creating a session you now decide exactly which fields attendees fill in — name, registration number, email, phone, or your own custom fields.",
+      "Attendance sheets can include custom fields alongside the attendee's name and email.",
     body: [
-      "Every session is different. A lecture needs a name and registration number; a workshop might need an email for follow-up materials. Previously every check-in form asked the same thing.",
-      "Now, when creating a session, you choose which fields attendees fill in — Full Name, Registration Number, Email, Phone, or any custom fields you define.",
-      "Duplicate protection got smarter as well. SAS automatically picks the most unique field available (registration number first, then email, then phone, then name) to block double check-ins and to merge attendance accurately across devices.",
+      "Every event is different. Organizers can add optional or required questions to collect details relevant to their group.",
+      "Name and email remain the standard check-in fields, with email preventing duplicate entries for each attendance sheet.",
     ],
   },
   {
@@ -43,11 +41,11 @@ export const UPDATES: UpdateEntry[] = [
     tag: "Launch",
     title: "Why we built SAS",
     summary:
-      "SAS (Student Attendance System) exists because the old way of taking attendance wastes class time, loses records, and delays reports.",
+      "SAS (Smart Attendance System) makes attendance easier for groups and events.",
     body: [
-      "SAS started with a simple frustration: taking attendance the old way eats class time. Calling names from a register takes five to ten minutes of every lecture, paper lists get lost, spellings get mangled, and by the time a register reaches an administrator's desk the data is already stale.",
-      "We built SAS so attendance takes seconds, not minutes. The lecturer starts a session and gets a unique class key; students check in from any device; and the dashboard fills up in real time.",
-      "Every session tracks expected versus attended numbers, the attendance rate, and exact check-in times — and exports a clean PDF report you can hand in. No paper, no lost registers, no guesswork.",
+      "SAS started with a simple idea: attendance should be easy to organize and quick to record, whether for a team, class, workshop, or event.",
+      "An organizer creates a sheet and shares its link or code; attendees check in from their devices, and the summary updates automatically.",
+      "Attendance data is stored in MySQL and can be exported as a CSV report.",
       "This page is where we'll announce every improvement as SAS grows. Check back whenever the update popup appears.",
     ],
   },

@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "SAS - Smart Attendance System",
     short_name: "SAS",
-    description: "Effortless, accurate, and real-time attendance tracking. Built for modern teams, classrooms, and organizations.",
+    description: "Effortless, accurate attendance tracking for teams, groups, and events.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

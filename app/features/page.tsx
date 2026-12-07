@@ -16,7 +16,7 @@ const features = [
       </svg>
     ),
     title: "Instant Session Creation",
-    description: "Create attendance sessions in seconds with a unique 6-digit class key. Set duration, expected attendees, and start tracking immediately.",
+    description: "Create an attendance sheet with a unique six-character code, a location radius, and a check-in time limit.",
   },
   {
     icon: (
@@ -28,7 +28,7 @@ const features = [
       </svg>
     ),
     title: "Real-Time Attendance Tracking",
-    description: "Watch attendees check in live as they enter their name and registration number. No refresh needed — updates appear instantly on your dashboard.",
+    description: "Watch attendees check in with name, email, and up to 15 custom fields. The summary refreshes automatically every five seconds.",
   },
   {
     icon: (
@@ -37,7 +37,7 @@ const features = [
       </svg>
     ),
     title: "Duplicate Prevention",
-    description: "Each registration number can only check in once per session. Prevents fraud and ensures accurate headcounts without manual verification.",
+    description: "Each email address can check in once per attendance sheet to keep your headcount accurate.",
   },
   {
     icon: (
@@ -46,8 +46,8 @@ const features = [
         <path d="M22 12A10 10 0 0 0 12 2v10z" />
       </svg>
     ),
-    title: "Attendance Rate Analytics",
-    description: "See live attendance rates color-coded by performance. Green for strong turnout, orange for moderate, red when you need to rally more attendees.",
+    title: "Attendee Details",
+    description: "Review attendee names, emails, check-in times, distances, and custom field responses in one summary.",
   },
   {
     icon: (
@@ -60,7 +60,7 @@ const features = [
       </svg>
     ),
     title: "Export Reports",
-    description: "Download attendance data as PDF or JSON with one click. Includes session metadata, attendee lists with timestamps, and calculated attendance rates.",
+    description: "Download a CSV report with attendance details and all custom field responses whenever you need it.",
   },
   {
     icon: (
@@ -70,7 +70,7 @@ const features = [
       </svg>
     ),
     title: "Session History",
-    description: "All your created sessions are stored locally in IndexedDB forever. Browse past sessions, review attendance records, and revisit class keys anytime.",
+    description: "Your groups, attendance sheets, and records are saved in MySQL and available when you sign back in.",
   },
   {
     icon: (
@@ -78,8 +78,8 @@ const features = [
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
       </svg>
     ),
-    title: "Offline-First Architecture",
-    description: "Works without internet after initial load. Sessions and attendees are stored in IndexedDB. Redis syncs across devices when connectivity returns.",
+    title: "Private Attendance Workspace",
+    description: "Your management dashboard and attendance reports are available only after signing in. Attendee check-in links remain public.",
   },
   {
     icon: (
@@ -90,7 +90,7 @@ const features = [
       </svg>
     ),
     title: "Auto-End on Timeout",
-    description: "Sessions automatically end when the timer runs out. No need to manually close — the system handles expiration and locks check-ins automatically.",
+    description: "Check-in closes automatically when the configured time expires, or you can close a sheet early from its summary.",
   },
   {
     icon: (
@@ -101,7 +101,7 @@ const features = [
       </svg>
     ),
     title: "Cross-Device Join",
-    description: "Share your 6-digit class key and anyone can join from any device. Attendees simply enter the key — no accounts, no downloads, no friction.",
+    description: "Share a direct check-in link or a short code. Attendees can open the link without creating an account.",
   },
 ];
 
@@ -169,7 +169,7 @@ export default function FeaturesPage() {
                 marginRight: "auto",
               }}
             >
-              Built for teachers, event organizers, and team leads who need fast, reliable attendance tracking without the complexity.
+              Built for any group or event organizer who needs fast, reliable attendance tracking without the complexity.
             </p>
           </motion.div>
         </section>
@@ -280,7 +280,7 @@ export default function FeaturesPage() {
                 color: "#888888",
               }}
             >
-              Create your first session in under 10 seconds. No signup required.
+              Create an account to manage your attendance sheets and records.
             </p>
             <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center", flexWrap: "wrap" }}>
               <motion.button
@@ -305,7 +305,7 @@ export default function FeaturesPage() {
                   <line x1="12" y1="5" x2="12" y2="19" />
                   <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
-                Create Session
+                Create Attendance
               </motion.button>
               <motion.button
                 onClick={() => router.push("/join-session")}
@@ -330,7 +330,7 @@ export default function FeaturesPage() {
                   <polyline points="10 17 15 12 10 7" />
                   <line x1="15" y1="12" x2="3" y2="12" />
                 </svg>
-                Join Session
+                Check In
               </motion.button>
             </div>
           </motion.div>
