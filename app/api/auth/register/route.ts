@@ -10,10 +10,12 @@ export async function POST(request: Request) {
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
+  const confirmPassword = typeof body?.confirmPassword === "string" ? body.confirmPassword : "";
 
   if (name.length < 2 || name.length > 100) return jsonError("Enter a name between 2 and 100 characters.", 400);
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonError("Enter a valid email address.", 400);
   if (password.length < 10 || password.length > 128) return jsonError("Password must be between 10 and 128 characters.", 400);
+  if (password !== confirmPassword) return jsonError("Passwords do not match.", 400);
 
   try {
     const id = randomUUID();

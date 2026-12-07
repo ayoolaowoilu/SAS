@@ -13,18 +13,24 @@ export default function LoginPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"credentials" | "google" | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (registering && password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
     setBusy("credentials");
     try {
       const response = await fetch(`/api/auth/${registering ? "register" : "login"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, ...(registering ? { confirmPassword } : {}) }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) {
@@ -56,6 +62,7 @@ export default function LoginPage() {
 
   function switchMode() {
     setRegistering((current) => !current);
+    setConfirmPassword("");
     setError("");
   }
 
@@ -107,6 +114,12 @@ export default function LoginPage() {
                 Password
                 <input className="form-control" type="password" autoComplete={registering ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} required minLength={registering ? 10 : 1} maxLength={128} placeholder={registering ? "At least 10 characters" : "Your password"} />
               </label>
+              {registering && (
+                <label className="form-field">
+                  Confirm password
+                  <input className="form-control" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required minLength={10} maxLength={128} placeholder="Enter your password again" />
+                </label>
+              )}
 
               {error && <p className="status-message status-message--error" role="alert">{error}</p>}
 
