@@ -19,7 +19,7 @@ export default function JoinSessionPage() {
       <main className="page-main page-main--narrow">
         <p className="page-kicker">Attendee check-in</p>
         <h1 className="page-title">Check in to attendance</h1>
-        <p className="page-description">Enter the attendance code you were given. You’ll be asked to allow location access before checking in.</p>
+        <p className="page-description">Enter the attendance code you were given. You’ll choose from the check-in methods enabled by the organizer; device location is only requested for GPS check-in.</p>
 
         <form onSubmit={submit} className="join-card form-stack">
           <label className="form-field" htmlFor="attendance-code">

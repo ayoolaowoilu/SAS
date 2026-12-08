@@ -1561,6 +1561,183 @@ a {
   font-weight: 650;
 }
 
+.guide-page {
+  display: grid;
+  gap: 18px;
+}
+
+.guide-hero {
+  margin-bottom: 4px;
+}
+
+.guide-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.guide-toc a {
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted-strong);
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.guide-toc a:hover {
+  border-color: var(--line-strong);
+  color: var(--foreground);
+}
+
+.guide-section {
+  display: grid;
+  gap: 16px;
+  scroll-margin-top: 88px;
+}
+
+.guide-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.guide-section-heading .page-kicker {
+  margin-bottom: 4px;
+}
+
+.guide-step-number {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-muted);
+  color: var(--muted-strong);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.guide-steps {
+  display: grid;
+  gap: 15px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.guide-steps li {
+  padding-left: 4px;
+  color: var(--muted-strong);
+}
+
+.guide-steps li::marker {
+  color: var(--muted);
+  font-weight: 750;
+}
+
+.guide-steps h3 {
+  margin: 0 0 4px;
+  color: var(--foreground);
+  font-size: 0.9rem;
+}
+
+.guide-steps p,
+.guide-intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.guide-method-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.guide-method-card {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.guide-method-location {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.guide-method-card h3 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 0.88rem;
+}
+
+.guide-method-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.77rem;
+  line-height: 1.5;
+}
+
+.guide-callout {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-muted);
+  color: var(--muted-strong);
+  font-size: 0.79rem;
+  line-height: 1.55;
+}
+
+.guide-faq {
+  display: grid;
+}
+
+.guide-faq details {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.guide-faq details:first-child {
+  padding-top: 0;
+}
+
+.guide-faq details:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.guide-faq summary {
+  color: var(--foreground);
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.guide-faq p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.79rem;
+  line-height: 1.55;
+}
+
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
 .loading-state {
   padding: 48px 16px;
   color: var(--muted);
@@ -1738,6 +1915,22 @@ a {
 
   .page-main--narrow {
     padding: 24px 14px 40px;
+  }
+
+  .guide-page {
+    gap: 13px;
+  }
+
+  .guide-section {
+    gap: 13px;
+  }
+
+  .guide-method-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-actions .button {
+    flex: 1 1 180px;
   }
 
   .attendee-checkin {

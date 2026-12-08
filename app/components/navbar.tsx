@@ -8,6 +8,7 @@ import ThemeToggle from "./theme-toggle";
 
 const navLinks = [
   { label: "Features", href: "/features" },
+  { label: "User guide", href: "/docs" },
   { label: "My attendance", href: "/start" },
   { label: "Check in", href: "/join-session" },
   { label: "Updates", href: "/updates" },

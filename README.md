@@ -22,6 +22,8 @@
 
 **SAS (Smart Attendance System)** is a streamlined web application for tracking attendance at groups, team activities, workshops, and events.
 
+For step-by-step instructions, see the [SAS User Guide](./docs/USER_GUIDE.md).
+
 ---
 
 ## Key Features
