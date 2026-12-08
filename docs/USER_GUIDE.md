@@ -1,6 +1,6 @@
 # SAS User Guide
 
-This guide covers creating an attendance sheet, sharing it, and checking in. You can use link or QR check-in without giving the app access to device location.
+This guide covers creating an attendance sheet, sharing it, and checking in. A share link or QR code can be used without sharing your location.
 
 ## For organizers
 
@@ -18,18 +18,18 @@ Open the group and select **Add attendance sheet**. Give the sheet a title and c
 
 Select the check-in methods attendees may use:
 
-| Method | What attendees do | Uses device location? |
+| Option | What attendees do | Needs your location? |
 | --- | --- | --- |
 | **Share link** | Open the shared attendance page and submit the form. | No |
-| **Live QR code** | Scan the organizer’s rotating code with a phone camera. | No |
-| **Approximate area** | Choose this option to include an estimated area based on the attendee’s internet connection. | No |
-| **GPS proximity** | Allow device location and check whether the attendee is within the sheet’s radius. | Yes |
+| **QR code** | Scan the organizer’s code with a phone camera. | No |
+| **Area estimate** | Show a rough idea of the attendee’s area. | No |
+| **Near the activity** | Check that the attendee is close to the activity place. | Yes |
 
-Link and QR are selected by default. To offer check-in without any location collection, leave **Approximate area** and **GPS proximity** turned off. At least one check-in method must remain enabled.
+Link and QR are selected by default. To offer check-in without using location, leave **Area estimate** and **Near the activity** turned off. At least one option must remain enabled.
 
-GPS is optional. If you enable it, choose a radius (10–10,000 metres; the default is 30 metres) and capture the activity location on the device you are using. The activity location is saved for the sheet so attendee distance can be checked against it. A mobile phone with Precise Location enabled is recommended; computers may not have GPS and can report a rough position. Indoor location readings can also be inaccurate. Attendees can still choose another enabled method instead.
+**Near the activity** is optional. If you enable it, choose how close attendees need to be and save the activity place. A phone used outside usually gives the best result. Computers and indoor spaces may show the wrong place. Attendees can still choose another option instead.
 
-Choose the attendee registration fields you need. Sheets start with name, email, and registration number; you can mark fields optional, remove them, or add custom fields, up to 15 total. Each browser can check in once per sheet; if email is collected, the same email also cannot check in twice.
+Choose the details you need from attendees. Sheets start with name, email, and registration number; you can mark fields optional, remove them, or add up to 15 fields. Each device can check in once per sheet; if email is collected, the same email can only be used once.
 
 Select **Create attendance sheet** when setup is complete.
 
@@ -43,35 +43,39 @@ On the attendance summary:
 
 ### 5. Follow and export check-ins
 
-The attendance summary refreshes every five seconds. It shows the check-in method and, when selected and available, the approximate area. GPS check-ins also show the calculated distance. Select **Download CSV** to save a report. Select **Close attendance** to stop further check-ins before the timer ends.
+The attendance summary refreshes every five seconds. It shows how each person checked in and, if available, their area or how far they were from the activity. Use **Download reports** to save a CSV spreadsheet, PDF report, or JSON data file. Select **Close attendance** to stop further check-ins before the timer ends.
 
 ## For attendees
 
 No account is needed to check in. The six-character code is not case-sensitive.
 
-Each browser can check in once per sheet. Shared devices share this limit. It helps prevent repeat submissions but is not identity verification: clearing browser data or switching browsers can bypass it.
+You can check in once from each device for a sheet. People sharing a device share this limit. This helps prevent repeat check-ins, but it cannot confirm who is using the device.
 
 1. Open the link from the organizer, or select **Check In** on the home page and enter the code.
 2. Fill in the requested registration fields.
 3. Choose one of the methods the organizer enabled:
-   - **Share link** does not request device location.
-   - **Live QR code** is selected automatically when you scan the organizer’s displayed code.
-   - **Approximate area** does not request GPS permission. It is an estimate, may be unavailable or inaccurate, and is only saved when you choose it.
-   - **GPS proximity** asks for location permission and checks your reported position against the organizer’s saved location and radius. A mobile phone with Precise Location enabled usually works best. Computers and indoor readings can be inaccurate. You can choose a non-location method instead if one is enabled.
+   - **Share link** does not use your location.
+   - **QR code** is selected automatically when you scan the organizer’s code.
+   - **Area estimate** shows a rough idea of your area. It may not always be available or correct.
+   - **Near the activity** asks to use your location and checks that you are close to the saved activity place. A phone used outside usually gives the best result. You can choose another option instead if one is enabled.
 4. Select **Check in** and wait for confirmation.
 
-If a QR code has expired, wait for it to refresh and scan the new code. Location coordinates from an attendee’s GPS check-in are used to calculate distance and are not saved.
+If the QR code has expired, ask the organizer to show it again. Your location is only used to check distance and is not saved.
 
 ## Common questions
 
-**Do I have to share my location?**  
-No. The organizer can enable link and/or QR check-in without location. Approximate area and GPS are separate optional methods.
+**Do I have to share my location?**
 
-**Why is my approximate area missing or wrong?**  
-It is a rough estimate from the internet connection, not a precise phone location. It may be unavailable or inaccurate, for example when using a VPN or mobile network.
+No. The organizer can enable a share link or QR code without location. The area estimate and **Near the activity** options are optional.
 
-**Why is GPS inaccurate on my computer or indoors?**  
-Many computers do not have GPS and may rely on Wi-Fi or other rough signals. Buildings can also weaken location signals. Try a mobile phone outdoors with Precise Location enabled, or use another enabled check-in method.
+**Why is the area estimate missing or wrong?**
 
-**Why can’t I check in again with the same email?**  
-Each browser can check in once per sheet. If email is collected, each email address can also be used once for that sheet. The browser limit is best-effort and can be reset by clearing browser data or switching browsers.
+It is only a rough estimate and may not always be available or correct.
+
+**Why does it say I’m too far away?**
+
+Your device may not be showing the right place. Try using your phone outside, move closer to the activity, or choose another option.
+
+**Why does it say I have already checked in?**
+
+Each device can be used once for a sheet. If you think this is a mistake, ask the organizer for help.

@@ -28,7 +28,7 @@ export default function GpsPlatformWarning() {
 
   return (
     <div className="gps-warning" role="alert">
-      <span>This looks like a computer. Laptops and PCs often lack GPS and may report a rough Wi-Fi or network location. Use a mobile phone with Precise Location enabled for the best result. You can choose a non-location check-in instead.</span>
+      <span>Your location may be less accurate on a computer. Try using your phone outside, or choose another way to check in.</span>
       <button
         type="button"
         className="gps-warning__dismiss"

@@ -9,7 +9,7 @@ export interface DeviceLocation extends Coordinates {
 
 export function captureDeviceLocation(timeoutMs = 30_000): Promise<DeviceLocation> {
   if (!navigator.geolocation) {
-    return Promise.reject(new Error("This browser does not support device location. Choose another check-in method."));
+    return Promise.reject(new Error("This device can’t share its location. Choose another check-in option."));
   }
 
   return new Promise((resolve, reject) => {
@@ -19,17 +19,17 @@ export function captureDeviceLocation(timeoutMs = 30_000): Promise<DeviceLocatio
           || coords.latitude < -90 || coords.latitude > 90
           || coords.longitude < -180 || coords.longitude > 180
           || coords.accuracy < 0) {
-          reject(new Error("Your device returned an invalid location. Try again or choose another check-in method."));
+          reject(new Error("We couldn’t get your location. Try again or choose another check-in option."));
           return;
         }
         resolve({ latitude: coords.latitude, longitude: coords.longitude, accuracyM: coords.accuracy });
       },
       (error) => {
         const message = error.code === error.PERMISSION_DENIED
-          ? "Location permission was denied. Allow it in your browser settings or choose another check-in method."
+          ? "Location access is turned off. Allow it in your device settings or choose another check-in option."
           : error.code === error.TIMEOUT
-            ? "Could not get a location fix in time. Move to a clearer area, try again, or choose another check-in method."
-            : "Could not get your device location. Try again or choose another check-in method.";
+            ? "We couldn’t find your location. Try outside, or choose another check-in option."
+            : "We couldn’t get your location. Try again or choose another check-in option.";
         reject(new Error(message));
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: timeoutMs },

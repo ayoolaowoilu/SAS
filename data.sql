@@ -1,5 +1,6 @@
--- Select the sas_attendance database before running this script.
--- In TiDB Cloud SQL Editor, create the database separately if it does not exist.
+-- Fresh-install schema for MySQL 8+ compatible databases.
+CREATE DATABASE IF NOT EXISTS sas_attendance CHARACTER SET utf8mb4;
+USE sas_attendance;
 
 CREATE TABLE IF NOT EXISTS users (
   id CHAR(36) NOT NULL PRIMARY KEY,
@@ -65,9 +66,3 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   INDEX idx_attendance_records_sheet_time (sheet_id, checked_in_at),
   CONSTRAINT fk_attendance_records_sheet FOREIGN KEY (sheet_id) REFERENCES attendance_sheets(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
-
--- Existing databases need the migration documented in README.md.
-ALTER TABLE attendance_records MODIFY COLUMN distance_m SMALLINT UNSIGNED NULL;
-ALTER TABLE attendance_sheets MODIFY COLUMN latitude DECIMAL(10, 7) NULL;
-ALTER TABLE attendance_sheets MODIFY COLUMN longitude DECIMAL(10, 7) NULL;
-ALTER TABLE attendance_sheets MODIFY COLUMN radius_m SMALLINT UNSIGNED NULL;

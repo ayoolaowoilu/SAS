@@ -50,6 +50,16 @@ interface Attendee {
   custom_answers: string[];
 }
 
+function getCheckInMethodLabel(method: Attendee["check_in_method"]) {
+  const labels: Record<Attendee["check_in_method"], string> = {
+    GPS: "Near the activity",
+    AREA: "Area estimate",
+    QR: "QR code",
+    LINK: "Share link",
+  };
+  return labels[method];
+}
+
 const CHECK_IN_DEVICE_TOKEN_KEY = "sas-check-in-device-token";
 
 function getCheckInDeviceToken() {
@@ -62,7 +72,7 @@ function getCheckInDeviceToken() {
     window.localStorage.setItem(CHECK_IN_DEVICE_TOKEN_KEY, deviceToken);
     return deviceToken;
   } catch {
-    throw new Error("This browser couldn’t save the check-in limit. Enable site storage and try again.");
+    throw new Error("We couldn’t start check-in. Please try again.");
   }
 }
 
@@ -83,6 +93,7 @@ export default function AttendancePage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [checkedIn, setCheckedIn] = useState(false);
   const requestInProgress = useRef(false);
 
@@ -132,11 +143,11 @@ export default function AttendancePage() {
       const method = qrToken ? "QR" : selectedMethod;
       let location: Awaited<ReturnType<typeof captureDeviceLocation>> | undefined;
       if (method === "GPS") {
-        if (sheet.radius_m === null) throw new Error("GPS check-in is not configured for this sheet. Choose another method.");
+        if (sheet.radius_m === null) throw new Error("Location check-in isn’t available for this sheet. Choose another option.");
         location = await captureDeviceLocation();
         const accuracyLimitM = Math.min(100, sheet.radius_m);
         if (location.accuracyM > accuracyLimitM) {
-          throw new Error(`Your location is only accurate to about ±${Math.round(location.accuracyM)} m. This sheet needs a fix within ${accuracyLimitM} m. Try a mobile phone outdoors, or choose another method.`);
+          throw new Error("We couldn’t confirm your location. Try again outside or choose another option.");
         }
       }
       const deviceToken = getCheckInDeviceToken();
@@ -153,23 +164,19 @@ export default function AttendancePage() {
         }),
       });
       const result = await response.json() as { error?: string; method?: "qr" | "link" | "area" | "gps"; ipArea?: string | null; distanceM?: number | null };
-      if (!response.ok) throw new Error(result.error || "Could not record attendance.");
+      if (!response.ok) throw new Error(result.error || "We couldn’t record your check-in. Please try again.");
       if (qrToken) {
         window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
         window.dispatchEvent(new Event("hashchange"));
       }
       setCheckedIn(true);
-      const methodLabel = result.method === "qr" ? "live QR code"
-        : result.method === "area" ? "approximate area"
-          : result.method === "gps" ? "GPS proximity"
-            : "share link";
       const details = result.method === "area"
-        ? result.ipArea ? ` Approximate area: ${result.ipArea}.` : " Approximate area was unavailable for this connection."
-        : result.method === "gps" ? ` Distance from activity: about ${result.distanceM} m.`
+        ? result.ipArea ? ` Nearby area: ${result.ipArea}.` : " Your area couldn’t be shown."
+        : result.method === "gps" ? ` You’re about ${result.distanceM} m from the activity.`
           : "";
-      setNotice(`Attendance recorded using ${methodLabel}.${details}`);
+      setNotice(`You’re checked in.${details}`);
     } catch (checkInError) {
-      setError(checkInError instanceof Error ? checkInError.message : "Could not record attendance.");
+      setError(checkInError instanceof Error ? checkInError.message : "We couldn’t record your check-in. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -200,6 +207,66 @@ export default function AttendancePage() {
     }
   }
 
+  async function copyAttendanceLink() {
+    const url = `${window.location.origin}/session/${encodeURIComponent(code)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice("Attendance link copied.");
+    } catch (copyError) {
+      console.error("[Attendance] Could not copy attendance link:", copyError);
+      setError("Could not copy the attendance link. You can copy it from your browser address bar.");
+    }
+  }
+
+  async function downloadPdf() {
+    if (!sheet) return;
+    setExportingPdf(true);
+    setError("");
+    try {
+      const [{ jsPDF }, { autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
+      const pdf = new jsPDF({ orientation: "landscape", format: "a4" });
+      const extraHeaders = ["Checked in", "Distance from activity", "How they checked in", "Area estimate"];
+      const headers = sheet.fields_version === 1
+        ? ["Name", "Email", ...sheet.custom_fields.map((field) => field.label), ...extraHeaders]
+        : [...sheet.custom_fields.map((field) => field.label), ...extraHeaders];
+      const body = attendees.map((attendee) => {
+        const registration = sheet.fields_version === 1
+          ? [attendee.attendee_name || "—", attendee.attendee_email || "—", ...sheet.custom_fields.map((_, index) => attendee.custom_answers[index] || "—")]
+          : sheet.custom_fields.map((_, index) => attendee.custom_answers[index] || "—");
+        return [
+          ...registration,
+          new Date(attendee.checked_in_at).toLocaleString(),
+          attendee.distance_m === null ? "—" : `${attendee.distance_m} m`,
+          getCheckInMethodLabel(attendee.check_in_method),
+          attendee.ip_area || "—",
+        ];
+      });
+
+      pdf.setFontSize(16);
+      pdf.text(sheet.title, 28, 30);
+      pdf.setFontSize(9);
+      pdf.text(`${sheet.group_name} · ${sheet.code} · ${attendees.length} checked in`, 28, 48);
+      autoTable(pdf, {
+        head: [headers],
+        body,
+        startY: 62,
+        margin: { left: 28, right: 28 },
+        styles: { fontSize: 7, cellPadding: 4, overflow: "linebreak" },
+        headStyles: { fillColor: [17, 17, 17] },
+        theme: "grid",
+      });
+      pdf.save(`${code}_attendance.pdf`);
+    } catch (exportError) {
+      console.error("[Attendance] Could not create PDF report:", exportError);
+      setError("Could not download the PDF report. Please try again.");
+    } finally {
+      setExportingPdf(false);
+    }
+  }
+
   const [expiredCode, setExpiredCode] = useState("");
   const sheetCode = sheet?.code;
   const endsAt = sheet?.ends_at;
@@ -214,7 +281,7 @@ export default function AttendancePage() {
   return (
     <div className="min-h-screen">
       <Navbar />
-      <main className="page-main page-main--narrow">
+      <main className={isOwner ? "page-main attendance-dashboard-main" : "page-main page-main--narrow"}>
         {loading ? <p>Loading attendance...</p> : !sheet ? (
           <section className="empty-state"><h1 className="page-title">Attendance not found</h1><p>{error || "Check the code and try again."}</p></section>
         ) : (
@@ -248,8 +315,25 @@ export default function AttendancePage() {
                   </div>
                   <div className="button-row">
                     <ShareAttendance code={code} onShared={setNotice} onError={setError} />
+                    <button type="button" className="button button-secondary button-small" onClick={copyAttendanceLink}>Copy attendance link</button>
                     <button type="button" className="button button-secondary button-small" onClick={copyCode}>Copy code</button>
-                    <a className="button button-primary button-small" href={`/api/attendance/${code}/export`}>Download CSV</a>
+                    <details className="download-dropdown">
+                      <summary className="button button-primary button-small">Download reports</summary>
+                      <div className="download-dropdown__menu">
+                        <a href={`/api/attendance/${code}/export`}>CSV spreadsheet</a>
+                        <a href={`/api/attendance/${code}/export?format=json`}>JSON data</a>
+                        <button
+                          type="button"
+                          disabled={exportingPdf}
+                          onClick={(event) => {
+                            event.currentTarget.closest("details")?.removeAttribute("open");
+                            void downloadPdf();
+                          }}
+                        >
+                          {exportingPdf ? "Preparing PDF…" : "PDF report"}
+                        </button>
+                      </div>
+                    </details>
                     {isOpen && <button type="button" className="button button-danger button-small" onClick={closeSheet} disabled={closing}>{closing ? "Closing…" : "Close attendance"}</button>}
                   </div>
                 </div>
@@ -266,8 +350,8 @@ export default function AttendancePage() {
                       <thead>
                         <tr>
                           {(sheet.fields_version === 2
-                            ? [...sheet.custom_fields.map((field) => field.label), "Time", "Distance", "Method", "Approximate area"]
-                            : ["Name", "Email", "Time", "Distance", "Method", "Approximate area", ...sheet.custom_fields.map((field) => field.label)]
+                            ? [...sheet.custom_fields.map((field) => field.label), "Checked in", "Distance from activity", "How they checked in", "Area estimate"]
+                            : ["Name", "Email", "Checked in", "Distance from activity", "How they checked in", "Area estimate", ...sheet.custom_fields.map((field) => field.label)]
                           ).map((heading, index) => <th key={`${heading}-${index}`}>{heading}</th>)}
                         </tr>
                       </thead>
@@ -281,10 +365,10 @@ export default function AttendancePage() {
                           ) : sheet.custom_fields.map((field, index) => (
                             <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index] || "—"}</td>
                           ))}
-                          <td data-label="Time">{new Date(attendee.checked_in_at).toLocaleString()}</td>
-                          <td data-label="Distance">{attendee.distance_m === null ? "—" : `${attendee.distance_m} m`}</td>
-                          <td data-label="Method">{attendee.check_in_method}</td>
-                          <td data-label="Approximate area">{attendee.ip_area || "Unavailable"}</td>
+                          <td data-label="Checked in">{new Date(attendee.checked_in_at).toLocaleString()}</td>
+                          <td data-label="Distance from activity">{attendee.distance_m === null ? "—" : `${attendee.distance_m} m`}</td>
+                          <td data-label="How they checked in">{getCheckInMethodLabel(attendee.check_in_method)}</td>
+                          <td data-label="Area estimate">{attendee.ip_area || "—"}</td>
                           {sheet.fields_version === 1 && sheet.custom_fields.map((field, index) => (
                             <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index]}</td>
                           ))}
@@ -302,11 +386,11 @@ export default function AttendancePage() {
                 </div>
                 <div className="checkin-note">
                   <span aria-hidden="true">i</span>
-                  <span>Choose an enabled check-in method. Device location is only requested if you select GPS. Approximate area is a rough estimate, saved only if chosen, and may be unavailable.</span>
+                  <span>Choose how you want to check in. We only use your location if you choose “Near the activity.” The area option is an estimate.</span>
                 </div>
                 {qrToken ? (
                   <div className="selected-qr-method" role="status">
-                    Live QR code detected. This check-in will not request device location.
+                    Code scanned. No location is needed.
                   </div>
                 ) : (
                   sheet.check_in_methods.some((method) => method !== "QR") ? (
@@ -317,16 +401,16 @@ export default function AttendancePage() {
                           <div className="check-in-method-option check-in-method-option--qr">
                             <span className="check-in-method-qr-label" aria-hidden="true">QR</span>
                             <span>
-                              <strong>Live QR code</strong>
-                              <small>Scan the organizer’s code; it selects QR automatically.</small>
+                              <strong>Scan QR code</strong>
+                              <small>Use your phone camera to scan the organizer’s code.</small>
                             </span>
                           </div>
                         )}
                         {sheet.check_in_methods.filter((method) => method !== "QR").map((method) => {
                           const options: Record<Exclude<CheckInMethod, "QR">, { label: string; description: string }> = {
-                            LINK: { label: "Share link", description: "No device location." },
-                            AREA: { label: "Approximate area", description: "Rough network estimate; no GPS permission." },
-                            GPS: { label: "GPS proximity", description: `Checks within ${sheet.radius_m ?? "the set"} m of the activity.` },
+                            LINK: { label: "Share link", description: "No location needed." },
+                            AREA: { label: "Area estimate", description: "A rough idea of your area. It may not always be available." },
+                            GPS: { label: "Near the activity", description: "Checks that you are close to the activity." },
                           };
                           return (
                             <label className="check-in-method-option check-in-method-option--radio" key={method}>
@@ -347,13 +431,13 @@ export default function AttendancePage() {
                       </div>
                     </fieldset>
                   ) : (
-                    <p className="selected-qr-method">This sheet accepts QR check-in only. Scan the live code displayed by the organizer.</p>
+                    <p className="selected-qr-method">Scan the organizer’s QR code to check in.</p>
                   )
                 )}
                 {!qrToken && selectedMethod === "GPS" && (
                   <div className="gps-setup">
                     <GpsPlatformWarning />
-                    <p className="form-note">Phone GPS works best outdoors with Precise Location enabled. Tall buildings and indoor spaces can reduce accuracy. Your coordinates are used to calculate distance and are not saved.</p>
+                    <p className="form-note">For best results, use your phone outside. We use your location only to check how close you are; we don’t save it.</p>
                   </div>
                 )}
                 {sheet.fields_version === 1 ? (
@@ -400,16 +484,14 @@ export default function AttendancePage() {
                   disabled={!isOpen || submitting || checkedIn || (!qrToken && sheet.check_in_methods.every((method) => method === "QR"))}
                 >
                   {checkedIn ? "You’re checked in" : submitting
-                    ? selectedMethod === "GPS" && !qrToken ? "Getting GPS fix…" : "Checking your attendance…"
+                    ? selectedMethod === "GPS" && !qrToken ? "Checking your location…" : "Checking your attendance…"
                     : isOpen
                     ? !qrToken && sheet.check_in_methods.every((method) => method === "QR")
-                      ? "Scan live QR code"
-                      : selectedMethod === "GPS" && !qrToken ? "Check in with GPS" : "Check in"
+                      ? "Scan QR code"
+                      : selectedMethod === "GPS" && !qrToken ? "Check in near the activity" : "Check in"
                     : "Attendance closed"}
                 </button>
-                <p className="form-note">
-                  This browser can check in once per sheet. If the sheet collects email, each email can also be used once. Shared devices are limited too; clearing browser data or switching browsers can bypass this limit.
-                </p>
+                <p className="form-note">You can check in once from this device for each sheet.</p>
               </form>
             )}
           </>
