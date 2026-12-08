@@ -121,24 +121,23 @@ ALTER TABLE attendance_records MODIFY attendee_name VARCHAR(120) NULL;
 ALTER TABLE attendance_records MODIFY attendee_email VARCHAR(254) NULL;
 ```
 
-Upgrade an existing database once to support link/QR check-ins and optional Vercel IP-area labels:
+If you already upgraded the database for optional area and QR check-ins, add the new method settings once:
 
 ```sql
-ALTER TABLE attendance_records MODIFY COLUMN distance_m SMALLINT UNSIGNED NULL;
-ALTER TABLE attendance_records ADD COLUMN check_in_method VARCHAR(16) NOT NULL DEFAULT 'GPS';
-ALTER TABLE attendance_records ADD COLUMN ip_area VARCHAR(200) NULL;
-ALTER TABLE attendance_sheets MODIFY COLUMN latitude DECIMAL(10, 7) NULL;
-ALTER TABLE attendance_sheets MODIFY COLUMN longitude DECIMAL(10, 7) NULL;
-ALTER TABLE attendance_sheets MODIFY COLUMN radius_m SMALLINT UNSIGNED NULL;
+ALTER TABLE attendance_sheets ADD COLUMN check_in_methods JSON NULL;
 ```
+
+For a database that has not had the earlier migrations, apply the missing changes from the previous upgrade instructions as well. Run each `ADD COLUMN` migration only once.
 
 New attendance sheets store their field configuration with a version marker in `custom_fields`; existing sheets continue using their original required name and email fields. The existing per-sheet unique email index still prevents duplicate check-ins when an email is collected.
 
 ### Check-in and area note
 
-No GPS or browser location permission is requested. On Vercel, the app may use platform-provided city, region, and country headers to attach an approximate public-IP area to a check-in. The area may be unavailable or inaccurate (for example with VPNs or mobile-carrier routing); it is informational only and never blocks check-in. The app does not send IP addresses to a geolocation provider or store raw IP addresses or IP-derived coordinates. Existing GPS values are preserved as legacy records.
+Organizers choose which methods are enabled for each sheet: a share link, live QR, approximate network area, and optional GPS proximity. Link and QR do not ask for device location. Approximate area is a coarse estimate from the attendee’s internet connection; it may be unavailable or inaccurate, does not identify a room, and is only saved when the attendee chooses that method. Raw IP addresses and IP-derived coordinates are not stored.
 
-Open attendance sheets show a rotating QR code that refreshes every 15 seconds; signed tokens expire after about one minute. A link remains available for check-in as well. A QR screenshot or shared link can still be passed on, so these options are practical check-in methods, not proof of identity or exact physical presence.
+GPS is optional and requires the organizer to save an activity location when creating the sheet. Attendees can still choose link or QR instead of sharing device location. GPS uses the device’s reported location to check the radius; attendee coordinates are not saved, only the calculated distance. Desktop and laptop location can be rough or unavailable, and indoor readings can also be inaccurate. A mobile phone with Precise Location enabled is recommended.
+
+Open sheets with QR enabled show a rotating code that refreshes every 10 seconds; signed tokens expire after about one minute. A QR screenshot or shared link can still be passed on, so these options are practical check-in methods, not proof of identity or exact physical presence.
 
 ---
 

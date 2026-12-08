@@ -44,8 +44,8 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
       [csvCell("Attendees"), csvCell(rows.length)].join(","),
       "",
       (fieldSchema.version === 1
-        ? ["Name", "Email", "Checked in (UTC)", "Legacy GPS distance (m)", "Check-in method", "Approximate IP area", ...fields.map((field) => field.label)]
-        : [...fields.map((field) => field.label), "Checked in (UTC)", "Legacy GPS distance (m)", "Check-in method", "Approximate IP area"]
+        ? ["Name", "Email", "Checked in (UTC)", "GPS distance (m)", "Check-in method", "Approximate area", ...fields.map((field) => field.label)]
+        : [...fields.map((field) => field.label), "Checked in (UTC)", "GPS distance (m)", "Check-in method", "Approximate area"]
       ).map(csvCell).join(","),
       ...rows.map((row) => {
         const answers = parseAttendanceAnswers(row.custom_answers, fields.length);

@@ -5,9 +5,12 @@ import { jsonError, readJson } from "../../../../lib/http";
 import { publishAttendanceRevision } from "../../../../lib/redis-updates";
 import { parseAttendanceFieldSchema } from "../../../../lib/attendance-fields";
 import { isAttendanceQrConfigured, verifyAttendanceQrToken } from "../../../../lib/attendance-qr";
-import { getVercelIpArea } from "../../../../lib/ip-geolocation";
+import { getApproximateNetworkArea } from "../../../../lib/network-area";
+import { isCheckInMethod, parseCheckInMethods } from "../../../../lib/check-in-methods";
+import { haversineMeters } from "../../../../lib/location";
 
 export const runtime = "nodejs";
+const MAX_LOCATION_ACCURACY_METERS = 100;
 
 export async function POST(request: Request, context: { params: Promise<{ code: string }> }) {
   const body = await readJson(request);
@@ -15,9 +18,15 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   const legacyEmail = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const qrToken = typeof body?.qrToken === "string" ? body.qrToken : "";
   const qrCheckIn = qrToken.length > 0;
+  const requestedMethod = body?.method ?? "LINK";
+  if (!isCheckInMethod(requestedMethod)) return jsonError("Choose a valid check-in method.", 400);
+  const method = qrCheckIn ? "QR" : requestedMethod;
   const { code: rawCode } = await context.params;
   const code = rawCode.toUpperCase();
-  const ipArea = getVercelIpArea(request.headers);
+  const ipArea = method === "AREA" ? getApproximateNetworkArea(request.headers) : null;
+  const latitude = body?.latitude;
+  const longitude = body?.longitude;
+  const accuracyM = body?.accuracyM;
   const rawAnswers = body?.customAnswers;
   const customAnswers = rawAnswers === undefined ? [] : rawAnswers;
   if (!Array.isArray(customAnswers) || customAnswers.some((answer) => typeof answer !== "string" || answer.length > 500)) {
@@ -35,10 +44,11 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   try {
     const connection = await getDatabase().getConnection();
     let revision: number;
+    let distanceM: number | null = null;
     try {
       await connection.beginTransaction();
       const [rows] = await connection.execute<RowDataPacket[]>(
-        `SELECT id, starts_at, ends_at, status, custom_fields
+        `SELECT id, latitude, longitude, radius_m, check_in_methods, starts_at, ends_at, status, custom_fields
          FROM attendance_sheets WHERE code = ? LIMIT 1 FOR UPDATE`,
         [code],
       );
@@ -51,6 +61,46 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
       if (sheet.status !== "active" || new Date(sheet.starts_at).getTime() > now || new Date(sheet.ends_at).getTime() <= now) {
         await connection.rollback();
         return jsonError("This attendance sheet is closed.", 410);
+      }
+      const methods = parseCheckInMethods(
+        sheet.check_in_methods,
+        sheet.latitude !== null && sheet.latitude !== undefined
+          && sheet.longitude !== null && sheet.longitude !== undefined
+          && sheet.radius_m !== null && sheet.radius_m !== undefined,
+      );
+      if (!methods.includes(method)) {
+        await connection.rollback();
+        return jsonError("That check-in method is not enabled for this attendance sheet.", 400);
+      }
+      if (method === "QR" && !qrCheckIn) {
+        await connection.rollback();
+        return jsonError("Scan the organizer’s live QR code to use QR check-in.", 400);
+      }
+      if (method === "GPS") {
+        if (typeof latitude !== "number" || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
+          || typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+          await connection.rollback();
+          return jsonError("Allow device location to check in with GPS, or choose another method.", 400);
+        }
+        if (typeof accuracyM !== "number" || !Number.isFinite(accuracyM) || accuracyM < 0
+          || sheet.latitude === null || sheet.longitude === null || sheet.radius_m === null) {
+          await connection.rollback();
+          return jsonError("GPS check-in is not configured for this sheet. Choose another method or contact the organizer.", 400);
+        }
+        const accuracyLimitM = Math.min(MAX_LOCATION_ACCURACY_METERS, Number(sheet.radius_m));
+        if (accuracyM > accuracyLimitM) {
+          await connection.rollback();
+          return jsonError(`Your location is only accurate to about ±${Math.round(accuracyM)} m. This sheet needs a fix within ${accuracyLimitM} m. Try a mobile phone outdoors, or choose another method.`, 400);
+        }
+        const measuredDistanceM = haversineMeters(
+          { latitude: Number(sheet.latitude), longitude: Number(sheet.longitude) },
+          { latitude, longitude },
+        );
+        distanceM = Math.round(measuredDistanceM);
+        if (measuredDistanceM > Number(sheet.radius_m)) {
+          await connection.rollback();
+          return jsonError(`You appear to be about ${distanceM} m from the activity; the allowed range is ${Number(sheet.radius_m)} m. Move closer or choose a non-location method.`, 403);
+        }
       }
       const fieldSchema = parseAttendanceFieldSchema(sheet.custom_fields);
       const fields = fieldSchema.fields;
@@ -103,8 +153,8 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
       await connection.execute(
         `INSERT INTO attendance_records
          (id, sheet_id, attendee_name, attendee_email, checked_in_at, distance_m, check_in_method, ip_area, custom_answers)
-         VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3), NULL, ?, ?, ?)`,
-        [randomUUID(), sheet.id, attendeeName, attendeeEmail, qrCheckIn ? "QR" : "LINK", ipArea, JSON.stringify(answers)],
+         VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3), ?, ?, ?, ?)`,
+        [randomUUID(), sheet.id, attendeeName, attendeeEmail, distanceM, method, ipArea, JSON.stringify(answers)],
       );
       await connection.execute("UPDATE attendance_sheets SET revision = revision + 1 WHERE id = ?", [sheet.id]);
       const [revisionRows] = await connection.execute<RowDataPacket[]>(
@@ -120,7 +170,13 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
       connection.release();
     }
     await publishAttendanceRevision(code, revision);
-    return Response.json({ ok: true, method: qrCheckIn ? "qr" : "link", ipArea, checkedInAt: new Date().toISOString() }, { status: 201 });
+    return Response.json({
+      ok: true,
+      method: method.toLowerCase(),
+      ipArea,
+      distanceM,
+      checkedInAt: new Date().toISOString(),
+    }, { status: 201 });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ER_DUP_ENTRY") {
       return jsonError("This email has already been used to check in.", 409);

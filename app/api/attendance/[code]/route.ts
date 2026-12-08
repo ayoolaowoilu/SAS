@@ -4,6 +4,7 @@ import { getDatabase } from "../../../lib/db";
 import { jsonError } from "../../../lib/http";
 import { getAttendanceRevision } from "../../../lib/redis-updates";
 import { parseAttendanceAnswers, parseAttendanceFieldSchema } from "../../../lib/attendance-fields";
+import { parseCheckInMethods } from "../../../lib/check-in-methods";
 
 export const runtime = "nodejs";
 
@@ -13,8 +14,8 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
     const code = rawCode.toUpperCase();
     if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) return jsonError("Attendance code is invalid.", 400);
     const [rows] = await getDatabase().execute<RowDataPacket[]>(
-      `SELECT a.id, a.class_session_id, a.title, a.code, a.starts_at,
-              a.ends_at, a.status, a.revision, a.custom_fields, c.name AS group_name,
+      `SELECT a.id, a.class_session_id, a.title, a.code, a.latitude, a.longitude, a.radius_m, a.check_in_methods,
+              a.starts_at, a.ends_at, a.status, a.revision, a.custom_fields, c.name AS group_name,
               c.course_code AS reference_code, c.lecturer_id
        FROM attendance_sheets a
        JOIN class_sessions c ON c.id = a.class_session_id
@@ -49,6 +50,13 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
     const publicSheet = {
       title: sheet.title,
       code: sheet.code,
+      radius_m: sheet.radius_m === null ? null : Number(sheet.radius_m),
+      check_in_methods: parseCheckInMethods(
+        sheet.check_in_methods,
+        sheet.latitude !== null && sheet.latitude !== undefined
+          && sheet.longitude !== null && sheet.longitude !== undefined
+          && sheet.radius_m !== null && sheet.radius_m !== undefined,
+      ),
       starts_at: sheet.starts_at,
       ends_at: sheet.ends_at,
       status: sheet.status,

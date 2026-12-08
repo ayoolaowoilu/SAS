@@ -3,6 +3,7 @@ import { getCurrentUser } from "../../../../lib/auth";
 import { createAttendanceQrToken, isAttendanceQrConfigured } from "../../../../lib/attendance-qr";
 import { getDatabase } from "../../../../lib/db";
 import { jsonError } from "../../../../lib/http";
+import { parseCheckInMethods } from "../../../../lib/check-in-methods";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
     if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) return jsonError("Attendance code is invalid.", 400);
 
     const [rows] = await getDatabase().execute<RowDataPacket[]>(
-      `SELECT a.status, a.starts_at, a.ends_at, c.lecturer_id
+      `SELECT a.status, a.starts_at, a.ends_at, a.check_in_methods, a.latitude, a.longitude, c.lecturer_id
        FROM attendance_sheets a
        JOIN class_sessions c ON c.id = a.class_session_id
        WHERE a.code = ? LIMIT 1`,
@@ -30,6 +31,13 @@ export async function GET(_request: Request, context: { params: Promise<{ code: 
     if (new Date(sheet.starts_at).getTime() > Date.now()) {
       return jsonError("This attendance sheet has not opened yet.", 409);
     }
+    const methods = parseCheckInMethods(
+      sheet.check_in_methods,
+      sheet.latitude !== null && sheet.latitude !== undefined
+        && sheet.longitude !== null && sheet.longitude !== undefined
+        && sheet.radius_m !== null && sheet.radius_m !== undefined,
+    );
+    if (!methods.includes("QR")) return jsonError("QR check-in is not enabled for this attendance sheet.", 403);
     if (!isAttendanceQrConfigured()) {
       return jsonError("QR check-in is unavailable. Configure AUTH_SECRET on the server.", 503);
     }

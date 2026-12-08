@@ -9,6 +9,9 @@ import {
   MAX_ATTENDANCE_FIELDS,
   type AttendanceField,
 } from "../../../../lib/attendance-fields";
+import { captureDeviceLocation, type DeviceLocation } from "../../../../lib/location";
+import type { CheckInMethod } from "../../../../lib/check-in-methods";
+import GpsPlatformWarning from "../../../../components/gps-platform-warning";
 
 interface Group {
   id: string;
@@ -21,10 +24,43 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
   const [group, setGroup] = useState<Group | null>(null);
   const [title, setTitle] = useState("");
   const [fields, setFields] = useState<AttendanceField[]>(() => DEFAULT_ATTENDANCE_FIELDS.map((field) => ({ ...field })));
+  const [checkInMethods, setCheckInMethods] = useState<CheckInMethod[]>(["LINK", "QR"]);
+  const [activityLocation, setActivityLocation] = useState<DeviceLocation | null>(null);
+  const [radiusM, setRadiusM] = useState(30);
+  const [locating, setLocating] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+
+  function toggleCheckInMethod(method: CheckInMethod) {
+    setCheckInMethods((current) => {
+      const next = current.includes(method)
+        ? current.filter((value) => value !== method)
+        : [...current, method];
+      if (method === "GPS" && !next.includes("GPS")) setActivityLocation(null);
+      return next;
+    });
+    setError("");
+  }
+
+  async function captureActivityLocation() {
+    setError("");
+    setActivityLocation(null);
+    setLocating(true);
+    try {
+      const location = await captureDeviceLocation();
+      setActivityLocation(location);
+      const accuracyLimitM = Math.min(100, radiusM);
+      if (location.accuracyM > accuracyLimitM) {
+        setError(`This location fix is about ±${Math.round(location.accuracyM)} m. GPS check-in needs a fix within ${accuracyLimitM} m. Try a mobile phone outdoors, or increase the radius.`);
+      }
+    } catch (locationError) {
+      setError(locationError instanceof Error ? locationError.message : "Could not capture the activity location.");
+    } finally {
+      setLocating(false);
+    }
+  }
 
   const loadGroup = useCallback(async () => {
     try {
@@ -52,13 +88,35 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
 
   async function createAttendance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (checkInMethods.length === 0) {
+      setError("Choose at least one check-in method.");
+      return;
+    }
+    if (checkInMethods.includes("GPS")) {
+      if (!activityLocation) {
+        setError("Capture the activity location or turn off GPS check-in.");
+        return;
+      }
+      if (activityLocation.accuracyM > Math.min(100, radiusM)) {
+        setError("The captured location is not accurate enough for this radius. Try again on a mobile phone or choose a wider radius.");
+        return;
+      }
+    }
     setBusy(true);
     setError("");
     try {
       const response = await fetch(`/api/classes/${encodeURIComponent(groupId)}/attendance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, durationMinutes, customFields: fields }),
+        body: JSON.stringify({
+          title,
+          durationMinutes,
+          customFields: fields,
+          checkInMethods,
+          ...(checkInMethods.includes("GPS") && activityLocation
+            ? { ...activityLocation, radiusM }
+            : {}),
+        }),
       });
       const result = await response.json() as { error?: string; code?: string };
       if (!response.ok) throw new Error(result.error || "Could not create attendance.");
@@ -104,7 +162,7 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
             <header className="page-intro">
               <p className="page-kicker">{group.name}</p>
               <h1 className="page-title">Add an attendance sheet</h1>
-              <p className="page-description">Set up the sheet and its registration fields. Attendees can check in from the share link or scan the rotating QR code.</p>
+              <p className="page-description">Choose how attendees can check in. GPS is optional, and link or QR check-in never asks for device location.</p>
             </header>
 
             {error && <p className="status-message status-message--error" role="alert">{error}</p>}
@@ -121,7 +179,53 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
                 <span className="form-note">Check-in closes automatically when time runs out.</span>
               </label>
 
-              <p className="form-note">Vercel may attach an approximate area based on each attendee’s public IP. It is informational only and is not used to approve or block check-ins. A live QR code is available from the attendance summary.</p>
+              <fieldset className="check-in-methods">
+                <legend className="check-in-methods__title">Choose available check-in methods</legend>
+                <p className="form-note">Attendees can choose any enabled method. Device location is only requested for GPS check-in.</p>
+                <div className="check-in-method-options">
+                  {([
+                    ["LINK", "Share link", "No device location is requested."],
+                    ["QR", "Live QR code", "Scan the rotating code with a phone camera."],
+                    ["AREA", "Approximate area", "A rough internet-area estimate; no GPS permission."],
+                    ["GPS", "GPS proximity", "Checks distance from the saved activity location."],
+                  ] as const).map(([method, label, description]) => (
+                    <label className="check-in-method-option" key={method}>
+                      <input
+                        type="checkbox"
+                        checked={checkInMethods.includes(method)}
+                        onChange={() => toggleCheckInMethod(method)}
+                      />
+                      <span>
+                        <strong>{label}</strong>
+                        <small>{description}</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              {checkInMethods.includes("GPS") && (
+                <section className="gps-setup">
+                  <GpsPlatformWarning />
+                  <p className="form-note">Use a phone with Precise Location enabled for best results. Indoor readings may still be inaccurate. Attendees may choose a link, QR, or approximate-area check-in instead.</p>
+                  <label className="form-field">
+                    GPS check-in radius (metres)
+                    <input
+                      className="form-control"
+                      type="number"
+                      min={10}
+                      max={10000}
+                      value={radiusM}
+                      onChange={(event) => setRadiusM(Number(event.target.value))}
+                      required
+                    />
+                    <span className="form-note">Default is 30 m. The activity location is only captured when you press the button below.</span>
+                  </label>
+                  <button type="button" className="button button-secondary button-block" onClick={captureActivityLocation} disabled={locating}>
+                    {locating ? "Capturing location…" : activityLocation ? `Location captured (±${Math.round(activityLocation.accuracyM)} m) · capture again` : "Use this device as the activity location"}
+                  </button>
+                </section>
+              )}
 
               <section className="attendee-fields-section" aria-labelledby="attendee-fields-title">
                 <div className="custom-fields-header">

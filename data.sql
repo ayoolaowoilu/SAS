@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS attendance_sheets (
   latitude DECIMAL(10, 7) NULL,
   longitude DECIMAL(10, 7) NULL,
   radius_m SMALLINT UNSIGNED NULL,
+  check_in_methods JSON NULL,
   starts_at DATETIME(3) NOT NULL,
   ends_at DATETIME(3) NOT NULL,
   status ENUM('active', 'closed') NOT NULL DEFAULT 'active',

@@ -57,7 +57,7 @@ export default function LiveAttendanceQr({ code }: LiveAttendanceQrProps) {
       </div>
       {value ? (
         <div className="live-attendance-qr__image">
-          <QRCodeSVG value={value} size={240} level="M" title="Rotating attendance check-in QR code" />
+          <QRCodeSVG value={value} size={210} level="M" title="Rotating attendance check-in QR code" />
         </div>
       ) : (
         <p className="form-note" role={error ? "alert" : "status"}>{error || "Preparing the live QR code…"}</p>

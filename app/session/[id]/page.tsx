@@ -1,16 +1,34 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Navbar from "../../components/navbar";
 import ShareAttendance from "../../components/share-attendance";
 import LiveAttendanceQr from "../../components/live-attendance-qr";
 import type { AttendanceField } from "../../lib/attendance-fields";
+import type { CheckInMethod } from "../../lib/check-in-methods";
+import { captureDeviceLocation } from "../../lib/location";
+import GpsPlatformWarning from "../../components/gps-platform-warning";
+
+function subscribeToHash(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+
+function getQrTokenFromHash() {
+  return new URLSearchParams(window.location.hash.slice(1)).get("qr") || "";
+}
+
+function getServerQrToken() {
+  return "";
+}
 
 interface Sheet {
   title: string;
   code: string;
+  radius_m: number | null;
+  check_in_methods: CheckInMethod[];
   starts_at: string;
   ends_at: string;
   status: "active" | "closed";
@@ -27,7 +45,7 @@ interface Attendee {
   attendee_email: string | null;
   checked_in_at: string;
   distance_m: number | null;
-  check_in_method: "GPS" | "QR" | "LINK";
+  check_in_method: "GPS" | "QR" | "LINK" | "AREA";
   ip_area: string | null;
   custom_answers: string[];
 }
@@ -42,6 +60,8 @@ export default function AttendancePage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [customAnswers, setCustomAnswers] = useState<string[]>([]);
+  const [selectedMethod, setSelectedMethod] = useState<CheckInMethod>("LINK");
+  const qrToken = useSyncExternalStore(subscribeToHash, getQrTokenFromHash, getServerQrToken);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -63,6 +83,7 @@ export default function AttendancePage() {
       setSheet(result.sheet);
       setAttendees(result.attendees || []);
       setIsOwner(Boolean(result.isOwner));
+      setSelectedMethod(result.sheet.check_in_methods.find((method) => method !== "QR") || "QR");
       setCustomAnswers(result.sheet.custom_fields.map(() => ""));
       setRevision(result.revision ?? null);
       setError("");
@@ -92,24 +113,43 @@ export default function AttendancePage() {
     setSubmitting(true);
     try {
       if (!sheet) throw new Error("Attendance sheet is not loaded.");
-      const qrToken = new URLSearchParams(window.location.hash.slice(1)).get("qr") || "";
+      const method = qrToken ? "QR" : selectedMethod;
+      let location: Awaited<ReturnType<typeof captureDeviceLocation>> | undefined;
+      if (method === "GPS") {
+        if (sheet.radius_m === null) throw new Error("GPS check-in is not configured for this sheet. Choose another method.");
+        location = await captureDeviceLocation();
+        const accuracyLimitM = Math.min(100, sheet.radius_m);
+        if (location.accuracyM > accuracyLimitM) {
+          throw new Error(`Your location is only accurate to about ±${Math.round(location.accuracyM)} m. This sheet needs a fix within ${accuracyLimitM} m. Try a mobile phone outdoors, or choose another method.`);
+        }
+      }
       const response = await fetch(`/api/attendance/${code}/check-in`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(sheet.fields_version === 1 ? { name, email } : {}),
           customAnswers,
+          method,
           ...(qrToken ? { qrToken } : {}),
+          ...(location || {}),
         }),
       });
-      const result = await response.json() as { error?: string; method?: "qr" | "link"; ipArea?: string | null };
+      const result = await response.json() as { error?: string; method?: "qr" | "link" | "area" | "gps"; ipArea?: string | null; distanceM?: number | null };
       if (!response.ok) throw new Error(result.error || "Could not record attendance.");
       if (qrToken) {
         window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+        window.dispatchEvent(new Event("hashchange"));
       }
       setCheckedIn(true);
-      const method = result.method === "qr" ? "live QR code" : "attendance link";
-      setNotice(`Attendance recorded using the ${method}.${result.ipArea ? ` Approximate network area: ${result.ipArea}.` : ""}`);
+      const methodLabel = result.method === "qr" ? "live QR code"
+        : result.method === "area" ? "approximate area"
+          : result.method === "gps" ? "GPS proximity"
+            : "share link";
+      const details = result.method === "area"
+        ? result.ipArea ? ` Approximate area: ${result.ipArea}.` : " Approximate area was unavailable for this connection."
+        : result.method === "gps" ? ` Distance from activity: about ${result.distanceM} m.`
+          : "";
+      setNotice(`Attendance recorded using ${methodLabel}.${details}`);
     } catch (checkInError) {
       setError(checkInError instanceof Error ? checkInError.message : "Could not record attendance.");
     } finally {
@@ -195,8 +235,8 @@ export default function AttendancePage() {
                     {isOpen && <button type="button" className="button button-danger button-small" onClick={closeSheet} disabled={closing}>{closing ? "Closing…" : "Close attendance"}</button>}
                   </div>
                 </div>
-                {isOpen && <LiveAttendanceQr code={code} />}
-                <p className="form-note">Approximate IP-based area is informational only and does not confirm a person’s physical location. Older GPS check-in records and distances remain in the register.</p>
+                {isOpen && sheet.check_in_methods.includes("QR") && <LiveAttendanceQr code={code} />}
+                <p className="form-note">Approximate area is only shown when an attendee chooses that method. Older GPS distances remain in the register.</p>
                 <div className="summary-count" aria-live="polite">
                   <strong>{attendees.length}</strong><span>{attendees.length === 1 ? "person checked in" : "people checked in"}</span>
                 </div>
@@ -224,7 +264,7 @@ export default function AttendancePage() {
                             <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index] || "—"}</td>
                           ))}
                           <td data-label="Time">{new Date(attendee.checked_in_at).toLocaleString()}</td>
-                          <td data-label="Distance">{attendee.distance_m === null ? "—" : `${attendee.distance_m} m (legacy)`}</td>
+                          <td data-label="Distance">{attendee.distance_m === null ? "—" : `${attendee.distance_m} m`}</td>
                           <td data-label="Method">{attendee.check_in_method}</td>
                           <td data-label="Approximate area">{attendee.ip_area || "Unavailable"}</td>
                           {sheet.fields_version === 1 && sheet.custom_fields.map((field, index) => (
@@ -237,15 +277,67 @@ export default function AttendancePage() {
                 )}
               </section>
             ) : (
-              <form onSubmit={checkIn} className="panel form-stack" style={{ maxWidth: 520 }}>
+              <form onSubmit={checkIn} className="panel form-stack attendee-checkin">
                 <div>
                   <p className="page-kicker">Attendee check-in</p>
                   <h2 className="panel-title">Mark your attendance</h2>
                 </div>
                 <div className="checkin-note">
                   <span aria-hidden="true">i</span>
-                  <span>Your approximate network area may be included in the attendance record when available. It is not precise and does not verify your physical location. Live QR tokens expire quickly, so submit promptly after scanning.</span>
+                  <span>Choose an enabled check-in method. Device location is only requested if you select GPS. Approximate area is a rough estimate, saved only if chosen, and may be unavailable.</span>
                 </div>
+                {qrToken ? (
+                  <div className="selected-qr-method" role="status">
+                    Live QR code detected. This check-in will not request device location.
+                  </div>
+                ) : (
+                  sheet.check_in_methods.some((method) => method !== "QR") ? (
+                    <fieldset className="check-in-methods check-in-methods--attendee">
+                      <legend className="check-in-methods__title">Check-in method</legend>
+                      <div className="check-in-method-options">
+                        {sheet.check_in_methods.includes("QR") && (
+                          <div className="check-in-method-option check-in-method-option--qr">
+                            <span className="check-in-method-qr-label" aria-hidden="true">QR</span>
+                            <span>
+                              <strong>Live QR code</strong>
+                              <small>Scan the organizer’s code; it selects QR automatically.</small>
+                            </span>
+                          </div>
+                        )}
+                        {sheet.check_in_methods.filter((method) => method !== "QR").map((method) => {
+                          const options: Record<Exclude<CheckInMethod, "QR">, { label: string; description: string }> = {
+                            LINK: { label: "Share link", description: "No device location." },
+                            AREA: { label: "Approximate area", description: "Rough network estimate; no GPS permission." },
+                            GPS: { label: "GPS proximity", description: `Checks within ${sheet.radius_m ?? "the set"} m of the activity.` },
+                          };
+                          return (
+                            <label className="check-in-method-option check-in-method-option--radio" key={method}>
+                              <input
+                                type="radio"
+                                name="check-in-method"
+                                value={method}
+                                checked={selectedMethod === method}
+                                onChange={() => setSelectedMethod(method)}
+                              />
+                              <span>
+                                <strong>{options[method].label}</strong>
+                                <small>{options[method].description}</small>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  ) : (
+                    <p className="selected-qr-method">This sheet accepts QR check-in only. Scan the live code displayed by the organizer.</p>
+                  )
+                )}
+                {!qrToken && selectedMethod === "GPS" && (
+                  <div className="gps-setup">
+                    <GpsPlatformWarning />
+                    <p className="form-note">Phone GPS works best outdoors with Precise Location enabled. Tall buildings and indoor spaces can reduce accuracy. Your coordinates are used to calculate distance and are not saved.</p>
+                  </div>
+                )}
                 {sheet.fields_version === 1 ? (
                   <>
                     <label className="form-field">
@@ -284,8 +376,18 @@ export default function AttendancePage() {
                     />
                   </label>
                 ))}
-                <button type="submit" className="button button-primary button-block" disabled={!isOpen || submitting || checkedIn}>
-                  {checkedIn ? "You’re checked in" : submitting ? "Checking your attendance…" : isOpen ? "Check in" : "Attendance closed"}
+                <button
+                  type="submit"
+                  className="button button-primary button-block"
+                  disabled={!isOpen || submitting || checkedIn || (!qrToken && sheet.check_in_methods.every((method) => method === "QR"))}
+                >
+                  {checkedIn ? "You’re checked in" : submitting
+                    ? selectedMethod === "GPS" && !qrToken ? "Getting GPS fix…" : "Checking your attendance…"
+                    : isOpen
+                    ? !qrToken && sheet.check_in_methods.every((method) => method === "QR")
+                      ? "Scan live QR code"
+                      : selectedMethod === "GPS" && !qrToken ? "Check in with GPS" : "Check in"
+                    : "Attendance closed"}
                 </button>
                 <p className="form-note">
                   {sheet.fields_version === 1

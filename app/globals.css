@@ -1429,6 +1429,138 @@ a {
   line-height: 1.55;
 }
 
+.attendee-checkin {
+  width: min(100%, 480px);
+  gap: 12px;
+  padding: 18px;
+}
+
+.check-in-methods {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.check-in-methods__title {
+  margin-bottom: 5px;
+  color: var(--foreground);
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.check-in-method-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.check-in-method-option {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.check-in-method-option input {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+
+.check-in-method-option span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.check-in-method-option strong {
+  font-size: 0.78rem;
+}
+
+.check-in-method-option .check-in-method-qr-label {
+  display: inline-grid;
+  min-width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--muted-strong);
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+
+.check-in-method-option small {
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+
+.gps-setup {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.gps-warning {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--error-border);
+  border-radius: 10px;
+  background: var(--error-background);
+  color: var(--error-foreground);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.gps-warning__dismiss {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  margin: -5px -5px 0 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gps-warning__dismiss:hover {
+  background: color-mix(in srgb, var(--error-foreground) 10%, transparent);
+}
+
+.selected-qr-method {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--muted-strong);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
 .loading-state {
   padding: 48px 16px;
   color: var(--muted);
@@ -1602,6 +1734,18 @@ a {
   .attendance-header {
     flex-direction: column;
     gap: 12px;
+  }
+
+  .page-main--narrow {
+    padding: 24px 14px 40px;
+  }
+
+  .attendee-checkin {
+    padding: 15px;
+  }
+
+  .check-in-method-options {
+    grid-template-columns: 1fr;
   }
 
   .summary-top {
