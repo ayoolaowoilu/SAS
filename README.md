@@ -131,7 +131,14 @@ ALTER TABLE attendance_sheets ADD COLUMN check_in_methods JSON NULL;
 
 For a database that has not had the earlier migrations, apply the missing changes from the previous upgrade instructions as well. Run each `ADD COLUMN` migration only once.
 
-New attendance sheets store their field configuration with a version marker in `custom_fields`; existing sheets continue using their original required name and email fields. The existing per-sheet unique email index still prevents duplicate check-ins when an email is collected.
+To limit each browser to one check-in per sheet, add the browser token hash column and unique index once:
+
+```sql
+ALTER TABLE attendance_records ADD COLUMN device_token_hash CHAR(64) NULL;
+CREATE UNIQUE INDEX uq_attendee_device_per_sheet ON attendance_records (sheet_id, device_token_hash);
+```
+
+New attendance sheets store their field configuration with a version marker in `custom_fields`; existing sheets continue using their original required name and email fields. Check-ins are limited to one per browser and, when collected, one per email address on each sheet. Browser limits are best-effort: clearing browser data or switching browsers can bypass them, and people sharing a device also share its limit.
 
 ### Check-in and area note
 

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { RowDataPacket } from "mysql2";
 import { getDatabase } from "../../../../lib/db";
 import { jsonError, readJson } from "../../../../lib/http";
@@ -17,6 +17,11 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   const legacyName = typeof body?.name === "string" ? body.name.trim() : "";
   const legacyEmail = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const qrToken = typeof body?.qrToken === "string" ? body.qrToken : "";
+  const deviceToken = typeof body?.deviceToken === "string" ? body.deviceToken : "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(deviceToken)) {
+    return jsonError("Refresh this page to enable the one-check-in-per-browser limit.", 400);
+  }
+  const deviceTokenHash = createHash("sha256").update(deviceToken).digest("hex");
   const qrCheckIn = qrToken.length > 0;
   const requestedMethod = body?.method ?? "LINK";
   if (!isCheckInMethod(requestedMethod)) return jsonError("Choose a valid check-in method.", 400);
@@ -61,6 +66,14 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
       if (sheet.status !== "active" || new Date(sheet.starts_at).getTime() > now || new Date(sheet.ends_at).getTime() <= now) {
         await connection.rollback();
         return jsonError("This attendance sheet is closed.", 410);
+      }
+      const [existingDeviceCheckIns] = await connection.execute<RowDataPacket[]>(
+        "SELECT id FROM attendance_records WHERE sheet_id = ? AND device_token_hash = ? LIMIT 1",
+        [sheet.id, deviceTokenHash],
+      );
+      if (existingDeviceCheckIns.length > 0) {
+        await connection.rollback();
+        return jsonError("This browser has already checked in to this attendance sheet.", 409);
       }
       const methods = parseCheckInMethods(
         sheet.check_in_methods,
@@ -152,9 +165,9 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
 
       await connection.execute(
         `INSERT INTO attendance_records
-         (id, sheet_id, attendee_name, attendee_email, checked_in_at, distance_m, check_in_method, ip_area, custom_answers)
-         VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3), ?, ?, ?, ?)`,
-        [randomUUID(), sheet.id, attendeeName, attendeeEmail, distanceM, method, ipArea, JSON.stringify(answers)],
+         (id, sheet_id, attendee_name, attendee_email, device_token_hash, checked_in_at, distance_m, check_in_method, ip_area, custom_answers)
+         VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(3), ?, ?, ?, ?)`,
+        [randomUUID(), sheet.id, attendeeName, attendeeEmail, deviceTokenHash, distanceM, method, ipArea, JSON.stringify(answers)],
       );
       await connection.execute("UPDATE attendance_sheets SET revision = revision + 1 WHERE id = ?", [sheet.id]);
       const [revisionRows] = await connection.execute<RowDataPacket[]>(
@@ -179,6 +192,9 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
     }, { status: 201 });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ER_DUP_ENTRY") {
+      if ("message" in error && typeof error.message === "string" && error.message.includes("uq_attendee_device_per_sheet")) {
+        return jsonError("This browser has already checked in to this attendance sheet.", 409);
+      }
       return jsonError("This email has already been used to check in.", 409);
     }
     console.error("[Attendance] Check-in failed:", error);

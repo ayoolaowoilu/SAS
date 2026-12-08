@@ -29,7 +29,7 @@ Link and QR are selected by default. To offer check-in without any location coll
 
 GPS is optional. If you enable it, choose a radius (10–10,000 metres; the default is 30 metres) and capture the activity location on the device you are using. The activity location is saved for the sheet so attendee distance can be checked against it. A mobile phone with Precise Location enabled is recommended; computers may not have GPS and can report a rough position. Indoor location readings can also be inaccurate. Attendees can still choose another enabled method instead.
 
-Choose the attendee registration fields you need. Sheets start with name, email, and registration number; you can mark fields optional, remove them, or add custom fields, up to 15 total. If email is collected, the same email cannot check in twice to that sheet.
+Choose the attendee registration fields you need. Sheets start with name, email, and registration number; you can mark fields optional, remove them, or add custom fields, up to 15 total. Each browser can check in once per sheet; if email is collected, the same email also cannot check in twice.
 
 Select **Create attendance sheet** when setup is complete.
 
@@ -48,6 +48,8 @@ The attendance summary refreshes every five seconds. It shows the check-in metho
 ## For attendees
 
 No account is needed to check in. The six-character code is not case-sensitive.
+
+Each browser can check in once per sheet. Shared devices share this limit. It helps prevent repeat submissions but is not identity verification: clearing browser data or switching browsers can bypass it.
 
 1. Open the link from the organizer, or select **Check In** on the home page and enter the code.
 2. Fill in the requested registration fields.
@@ -72,4 +74,4 @@ It is a rough estimate from the internet connection, not a precise phone locatio
 Many computers do not have GPS and may rely on Wi-Fi or other rough signals. Buildings can also weaken location signals. Try a mobile phone outdoors with Precise Location enabled, or use another enabled check-in method.
 
 **Why can’t I check in again with the same email?**  
-When a sheet collects email, each email address can be used once for that sheet.
+Each browser can check in once per sheet. If email is collected, each email address can also be used once for that sheet. The browser limit is best-effort and can be reset by clearing browser data or switching browsers.

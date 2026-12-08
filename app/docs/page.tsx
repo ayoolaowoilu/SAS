@@ -111,7 +111,7 @@ export default function UserGuidePage() {
             <li><p>Choose one of the methods enabled for the sheet. Scanning the live QR code selects QR automatically. Device location is only requested if you choose GPS.</p></li>
             <li><p>Select <strong>Check in</strong> and wait for confirmation. If the QR code has expired, wait for it to refresh and scan again.</p></li>
           </ol>
-          <p className="form-note">If the sheet collects email, each email address can be used once for that sheet. No account is needed to check in.</p>
+          <p className="form-note">Each browser can check in once per sheet, including shared devices. If the sheet collects email, each email address can also be used once. No account is needed to check in.</p>
         </section>
 
         <section className="panel guide-section" id="help" aria-labelledby="help-title">
@@ -137,7 +137,7 @@ export default function UserGuidePage() {
             </details>
             <details>
               <summary>Why can’t I check in again with my email?</summary>
-              <p>When a sheet collects email, the same address can only be used once for that sheet.</p>
+              <p>Each browser can check in once per sheet. When email is collected, the same address can also be used once. Clearing browser data or switching browsers can reset the browser limit, so it is a practical duplicate check, not identity verification.</p>
             </details>
           </div>
         </section>

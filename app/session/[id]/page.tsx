@@ -50,6 +50,22 @@ interface Attendee {
   custom_answers: string[];
 }
 
+const CHECK_IN_DEVICE_TOKEN_KEY = "sas-check-in-device-token";
+
+function getCheckInDeviceToken() {
+  try {
+    const storedToken = window.localStorage.getItem(CHECK_IN_DEVICE_TOKEN_KEY);
+    if (storedToken && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storedToken)) {
+      return storedToken;
+    }
+    const deviceToken = window.crypto.randomUUID();
+    window.localStorage.setItem(CHECK_IN_DEVICE_TOKEN_KEY, deviceToken);
+    return deviceToken;
+  } catch {
+    throw new Error("This browser couldn’t save the check-in limit. Enable site storage and try again.");
+  }
+}
+
 export default function AttendancePage() {
   const params = useParams<{ id: string }>();
   const code = (params.id || "").toUpperCase();
@@ -123,12 +139,14 @@ export default function AttendancePage() {
           throw new Error(`Your location is only accurate to about ±${Math.round(location.accuracyM)} m. This sheet needs a fix within ${accuracyLimitM} m. Try a mobile phone outdoors, or choose another method.`);
         }
       }
+      const deviceToken = getCheckInDeviceToken();
       const response = await fetch(`/api/attendance/${code}/check-in`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(sheet.fields_version === 1 ? { name, email } : {}),
           customAnswers,
+          deviceToken,
           method,
           ...(qrToken ? { qrToken } : {}),
           ...(location || {}),
@@ -390,11 +408,7 @@ export default function AttendancePage() {
                     : "Attendance closed"}
                 </button>
                 <p className="form-note">
-                  {sheet.fields_version === 1
-                    ? "Your email is used to prevent duplicate check-ins for this sheet."
-                    : sheet.custom_fields.some((field) => field.key === "email")
-                      ? "Each provided email can only be used once for this sheet."
-                      : "This sheet does not collect email addresses, so duplicate check-ins aren’t automatically blocked."}
+                  This browser can check in once per sheet. If the sheet collects email, each email can also be used once. Shared devices are limited too; clearing browser data or switching browsers can bypass this limit.
                 </p>
               </form>
             )}

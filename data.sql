@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   sheet_id CHAR(36) NOT NULL,
   attendee_name VARCHAR(120) NULL,
   attendee_email VARCHAR(254) NULL,
+  device_token_hash CHAR(64) NULL,
   checked_in_at DATETIME(3) NOT NULL,
   distance_m SMALLINT UNSIGNED NULL,
   check_in_method VARCHAR(16) NOT NULL DEFAULT 'GPS',
@@ -60,6 +61,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   custom_answers JSON NOT NULL,
   created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   UNIQUE KEY uq_attendee_per_sheet (sheet_id, attendee_email),
+  UNIQUE KEY uq_attendee_device_per_sheet (sheet_id, device_token_hash),
   INDEX idx_attendance_records_sheet_time (sheet_id, checked_in_at),
   CONSTRAINT fk_attendance_records_sheet FOREIGN KEY (sheet_id) REFERENCES attendance_sheets(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
