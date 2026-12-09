@@ -10,6 +10,7 @@ import type { AttendanceField } from "../../lib/attendance-fields";
 import type { CheckInMethod } from "../../lib/check-in-methods";
 import { captureDeviceLocation } from "../../lib/location";
 import GpsPlatformWarning from "../../components/gps-platform-warning";
+import { downloadAttendancePdf } from "../../lib/attendance-pdf";
 
 function subscribeToHash(callback: () => void) {
   window.addEventListener("hashchange", callback);
@@ -223,42 +224,7 @@ export default function AttendancePage() {
     setExportingPdf(true);
     setError("");
     try {
-      const [{ jsPDF }, { autoTable }] = await Promise.all([
-        import("jspdf"),
-        import("jspdf-autotable"),
-      ]);
-      const pdf = new jsPDF({ orientation: "landscape", format: "a4" });
-      const extraHeaders = ["Checked in", "Distance from activity", "How they checked in", "Area estimate"];
-      const headers = sheet.fields_version === 1
-        ? ["Name", "Email", ...sheet.custom_fields.map((field) => field.label), ...extraHeaders]
-        : [...sheet.custom_fields.map((field) => field.label), ...extraHeaders];
-      const body = attendees.map((attendee) => {
-        const registration = sheet.fields_version === 1
-          ? [attendee.attendee_name || "—", attendee.attendee_email || "—", ...sheet.custom_fields.map((_, index) => attendee.custom_answers[index] || "—")]
-          : sheet.custom_fields.map((_, index) => attendee.custom_answers[index] || "—");
-        return [
-          ...registration,
-          new Date(attendee.checked_in_at).toLocaleString(),
-          attendee.distance_m === null ? "—" : `${attendee.distance_m} m`,
-          getCheckInMethodLabel(attendee.check_in_method),
-          attendee.ip_area || "—",
-        ];
-      });
-
-      pdf.setFontSize(16);
-      pdf.text(sheet.title, 28, 30);
-      pdf.setFontSize(9);
-      pdf.text(`${sheet.group_name} · ${sheet.code} · ${attendees.length} checked in`, 28, 48);
-      autoTable(pdf, {
-        head: [headers],
-        body,
-        startY: 62,
-        margin: { left: 28, right: 28 },
-        styles: { fontSize: 7, cellPadding: 4, overflow: "linebreak" },
-        headStyles: { fillColor: [17, 17, 17] },
-        theme: "grid",
-      });
-      pdf.save(`${code}_attendance.pdf`);
+      await downloadAttendancePdf(sheet, attendees);
     } catch (exportError) {
       console.error("[Attendance] Could not create PDF report:", exportError);
       setError("Could not download the PDF report. Please try again.");
@@ -298,7 +264,17 @@ export default function AttendancePage() {
                     : "This attendance sheet is closed."}
                 </p>
               </div>
-              <span className={`attendance-status${isOpen ? "" : " attendance-status--closed"}`}>{isOpen ? "Open" : "Closed"}</span>
+              <span className={`attendance-status${isOpen ? "" : " attendance-status--closed"}`}>
+                {isOpen ? "Open" : (
+                  <>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="4" y="10" width="16" height="11" rx="2" />
+                      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                    </svg>
+                    Closed
+                  </>
+                )}
+              </span>
             </header>
 
             {error && <p className="status-message status-message--error" role="alert">{error}</p>}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "../../components/navbar";
 import ShareAttendance from "../../components/share-attendance";
+import { downloadAttendancePdf, type AttendancePdfAttendee, type AttendancePdfSheet } from "../../lib/attendance-pdf";
 
 interface Group {
   id: string;
@@ -33,6 +34,7 @@ export default function GroupDetailClient({ groupId }: { groupId: string }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const loadGroup = useCallback(async () => {
     try {
@@ -67,6 +69,30 @@ export default function GroupDetailClient({ groupId }: { groupId: string }) {
     } catch (copyError) {
       console.error("[Groups] Could not copy attendance code:", copyError);
       setError("Could not copy the code. You can select and copy it manually.");
+    }
+  }
+
+  async function downloadPdf(code: string) {
+    setExportingPdf(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/attendance/${encodeURIComponent(code)}`, { cache: "no-store" });
+      const result = await response.json() as {
+        error?: string;
+        isOwner?: boolean;
+        sheet?: AttendancePdfSheet;
+        attendees?: AttendancePdfAttendee[];
+      };
+      if (!response.ok) throw new Error(result.error || "Could not load the attendance report.");
+      if (!result.isOwner || !result.sheet || !result.attendees) {
+        throw new Error("Could not load the attendance report.");
+      }
+      await downloadAttendancePdf(result.sheet, result.attendees);
+    } catch (exportError) {
+      console.error("[Groups] Could not create PDF report:", exportError);
+      setError(exportError instanceof Error ? exportError.message : "Could not download the PDF report. Please try again.");
+    } finally {
+      setExportingPdf(false);
     }
   }
 
@@ -128,7 +154,15 @@ export default function GroupDetailClient({ groupId }: { groupId: string }) {
                           <div className="group-sheet-title-row">
                             <h3 className="sheet-name">{sheet.title}</h3>
                             <span className={`attendance-status${isOpen ? "" : " attendance-status--closed"}`}>
-                              {isOpen ? "Open" : "Closed"}
+                              {isOpen ? "Open" : (
+                                <>
+                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <rect x="4" y="10" width="16" height="11" rx="2" />
+                                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                                  </svg>
+                                  Closed
+                                </>
+                              )}
                             </span>
                           </div>
                           <div className="sheet-meta">
@@ -141,7 +175,33 @@ export default function GroupDetailClient({ groupId }: { groupId: string }) {
                           <ShareAttendance code={sheet.code} onShared={setMessage} onError={setError} />
                           <button type="button" className="button button-secondary button-small" onClick={() => copyCode(sheet.code)}>Copy code</button>
                           <Link className="button button-secondary button-small" href={`/session/${sheet.code}`}>View summary</Link>
-                          <a className="button button-primary button-small" href={`/api/attendance/${sheet.code}/export`}>Download CSV</a>
+                          <details className="download-dropdown">
+                            <summary className="button button-primary button-small">Download reports</summary>
+                            <div className="download-dropdown__menu">
+                              <a
+                                href={`/api/attendance/${encodeURIComponent(sheet.code)}/export`}
+                                onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
+                              >
+                                CSV spreadsheet
+                              </a>
+                              <a
+                                href={`/api/attendance/${encodeURIComponent(sheet.code)}/export?format=json`}
+                                onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
+                              >
+                                JSON data
+                              </a>
+                              <button
+                                type="button"
+                                disabled={exportingPdf}
+                                onClick={(event) => {
+                                  event.currentTarget.closest("details")?.removeAttribute("open");
+                                  void downloadPdf(sheet.code);
+                                }}
+                              >
+                                {exportingPdf ? "Preparing PDF…" : "PDF report"}
+                              </button>
+                            </div>
+                          </details>
                         </div>
                       </article>
                     );

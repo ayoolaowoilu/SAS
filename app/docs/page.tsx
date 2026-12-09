@@ -68,7 +68,7 @@ export default function UserGuidePage() {
             </li>
             <li>
               <h3>Share and manage check-ins</h3>
-              <p>Share the attendance link or six-character code. The live summary updates every five seconds; download a CSV, PDF, or JSON report whenever you need.</p>
+              <p>Share the attendance link or six-character code. The live summary updates every five seconds; download a CSV, PDF, or JSON report named with the sheet title and code whenever you need.</p>
             </li>
           </ol>
         </section>

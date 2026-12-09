@@ -3,6 +3,7 @@ import { getCurrentUser } from "../../../../lib/auth";
 import { getDatabase } from "../../../../lib/db";
 import { jsonError } from "../../../../lib/http";
 import { parseAttendanceAnswers, parseAttendanceFieldSchema } from "../../../../lib/attendance-fields";
+import { attendanceExportContentDisposition, attendanceExportFilename } from "../../../../lib/attendance-export-filename";
 
 export const runtime = "nodejs";
 
@@ -66,10 +67,11 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
           };
         }),
       };
+      const filename = attendanceExportFilename(String(sheet.title), code, "json");
       return new Response(JSON.stringify(report, null, 2), {
         headers: {
           "Content-Type": "application/json; charset=utf-8",
-          "Content-Disposition": `attachment; filename="${code}_attendance.json"`,
+          "Content-Disposition": attendanceExportContentDisposition(filename),
           "Cache-Control": "no-store",
         },
       });
@@ -95,10 +97,11 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
         return values.map(csvCell).join(",");
       }),
     ];
+    const filename = attendanceExportFilename(String(sheet.title), code, "csv");
     return new Response(`\uFEFF${lines.join("\r\n")}`, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${code}_attendance.csv"`,
+        "Content-Disposition": attendanceExportContentDisposition(filename),
         "Cache-Control": "no-store",
       },
     });

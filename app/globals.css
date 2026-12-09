@@ -1392,6 +1392,7 @@ a {
   color: var(--foreground);
   font-size: 0.75rem;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .attendance-status::before {
@@ -1403,9 +1404,18 @@ a {
 }
 
 .attendance-status--closed {
-  border-color: var(--line);
-  background: var(--surface-muted);
-  color: var(--muted);
+  border-color: var(--error-border);
+  background: var(--error-background);
+  color: var(--error-foreground);
+}
+
+.attendance-status--closed::before {
+  display: none;
+}
+
+.attendance-status--closed svg {
+  width: 14px;
+  height: 14px;
 }
 
 .summary-panel {

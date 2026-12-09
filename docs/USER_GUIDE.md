@@ -43,7 +43,7 @@ On the attendance summary:
 
 ### 5. Follow and export check-ins
 
-The attendance summary refreshes every five seconds. It shows how each person checked in and, if available, their area or how far they were from the activity. Use **Download reports** to save a CSV spreadsheet, PDF report, or JSON data file. Select **Close attendance** to stop further check-ins before the timer ends.
+The attendance summary refreshes every five seconds. It shows how each person checked in and, if available, their area or how far they were from the activity. Use **Download reports** on a sheet or its summary to save a CSV spreadsheet, PDF report, or JSON data file. Files are named with the sheet title and code, for example `Workshop_ABC123.csv`. Select **Close attendance** to stop further check-ins before the timer ends.
 
 ## For attendees
 

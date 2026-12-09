@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   sheet_id CHAR(36) NOT NULL,
   attendee_name VARCHAR(120) NULL,
   attendee_email VARCHAR(254) NULL,
-  device_token_hash CHAR(64) NULL,
+  device_token_hash CHAR(64) NULL,                                       
   checked_in_at DATETIME(3) NOT NULL,
   distance_m SMALLINT UNSIGNED NULL,
   check_in_method VARCHAR(16) NOT NULL DEFAULT 'GPS',
