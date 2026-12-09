@@ -320,8 +320,18 @@ export default function AttendancePage() {
                     <details className="download-dropdown">
                       <summary className="button button-primary button-small">Download reports</summary>
                       <div className="download-dropdown__menu">
-                        <a href={`/api/attendance/${code}/export`}>CSV spreadsheet</a>
-                        <a href={`/api/attendance/${code}/export?format=json`}>JSON data</a>
+                        <a
+                          href={`/api/attendance/${code}/export`}
+                          onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
+                        >
+                          CSV spreadsheet
+                        </a>
+                        <a
+                          href={`/api/attendance/${code}/export?format=json`}
+                          onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
+                        >
+                          JSON data
+                        </a>
                         <button
                           type="button"
                           disabled={exportingPdf}
@@ -338,44 +348,47 @@ export default function AttendancePage() {
                   </div>
                 </div>
                 {isOpen && sheet.check_in_methods.includes("QR") && <LiveAttendanceQr code={code} />}
-                <p className="form-note">Approximate area is only shown when an attendee chooses that method. Older GPS distances remain in the register.</p>
+                <p className="form-note">Area estimates appear when a person chooses that option. Distance appears when an attendee checks in near the activity.</p>
                 <div className="summary-count" aria-live="polite">
                   <strong>{attendees.length}</strong><span>{attendees.length === 1 ? "person checked in" : "people checked in"}</span>
                 </div>
                 {attendees.length === 0 ? (
                   <div className="empty-state">Share the link or code <span className="code-badge">{code}</span> with attendees. Check-ins will show here.</div>
                 ) : (
-                  <div className="attendance-table-wrap">
-                    <table className="attendance-table">
-                      <thead>
-                        <tr>
-                          {(sheet.fields_version === 2
-                            ? [...sheet.custom_fields.map((field) => field.label), "Checked in", "Distance from activity", "How they checked in", "Area estimate"]
-                            : ["Name", "Email", "Checked in", "Distance from activity", "How they checked in", "Area estimate", ...sheet.custom_fields.map((field) => field.label)]
-                          ).map((heading, index) => <th key={`${heading}-${index}`}>{heading}</th>)}
-                        </tr>
-                      </thead>
-                      <tbody>{attendees.map((attendee) => (
-                        <tr key={attendee.id}>
-                          {sheet.fields_version === 1 ? (
-                            <>
-                              <td data-label="Name">{attendee.attendee_name || "Not collected"}</td>
-                              <td data-label="Email">{attendee.attendee_email || "Not collected"}</td>
-                            </>
-                          ) : sheet.custom_fields.map((field, index) => (
-                            <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index] || "—"}</td>
-                          ))}
-                          <td data-label="Checked in">{new Date(attendee.checked_in_at).toLocaleString()}</td>
-                          <td data-label="Distance from activity">{attendee.distance_m === null ? "—" : `${attendee.distance_m} m`}</td>
-                          <td data-label="How they checked in">{getCheckInMethodLabel(attendee.check_in_method)}</td>
-                          <td data-label="Area estimate">{attendee.ip_area || "—"}</td>
-                          {sheet.fields_version === 1 && sheet.custom_fields.map((field, index) => (
-                            <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index]}</td>
-                          ))}
-                        </tr>
-                      ))}</tbody>
-                    </table>
-                  </div>
+                  <>
+                    <p className="table-scroll-hint">Scroll sideways to see all columns.</p>
+                    <div className="attendance-table-wrap">
+                      <table className="attendance-table">
+                        <thead>
+                          <tr>
+                            {(sheet.fields_version === 2
+                              ? [...sheet.custom_fields.map((field) => field.label), "Checked in", "Distance from activity", "How they checked in", "Area estimate"]
+                              : ["Name", "Email", "Checked in", "Distance from activity", "How they checked in", "Area estimate", ...sheet.custom_fields.map((field) => field.label)]
+                            ).map((heading, index) => <th key={`${heading}-${index}`}>{heading}</th>)}
+                          </tr>
+                        </thead>
+                        <tbody>{attendees.map((attendee) => (
+                          <tr key={attendee.id}>
+                            {sheet.fields_version === 1 ? (
+                              <>
+                                <td data-label="Name">{attendee.attendee_name || "Not collected"}</td>
+                                <td data-label="Email">{attendee.attendee_email || "Not collected"}</td>
+                              </>
+                            ) : sheet.custom_fields.map((field, index) => (
+                              <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index] || "—"}</td>
+                            ))}
+                            <td data-label="Checked in">{new Date(attendee.checked_in_at).toLocaleString()}</td>
+                            <td data-label="Distance from activity">{attendee.distance_m === null ? "—" : `${attendee.distance_m} m`}</td>
+                            <td data-label="How they checked in">{getCheckInMethodLabel(attendee.check_in_method)}</td>
+                            <td data-label="Area estimate">{attendee.ip_area || "—"}</td>
+                            {sheet.fields_version === 1 && sheet.custom_fields.map((field, index) => (
+                              <td key={`${attendee.id}-${index}`} data-label={field.label}>{attendee.custom_answers[index] || "—"}</td>
+                            ))}
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </section>
             ) : (
