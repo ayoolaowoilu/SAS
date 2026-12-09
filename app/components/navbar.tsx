@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { SASLogo } from "../page";
 import ThemeToggle from "./theme-toggle";
 
-const navLinks = [
+const publicNavLinks = [
   { label: "Features", href: "/features" },
   { label: "User guide", href: "/docs" },
   { label: "My attendance", href: "/start" },
@@ -14,10 +14,20 @@ const navLinks = [
   { label: "Updates", href: "/updates" },
 ];
 
+const signedInNavLinks = [
+  { label: "Dashboard", href: "/start" },
+  { label: "Create group", href: "/groups/new" },
+  { label: "Check in", href: "/join-session" },
+  { label: "Features", href: "/features" },
+  { label: "User guide", href: "/docs" },
+  { label: "Updates", href: "/updates" },
+];
+
 export default function Navbar() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [userName, setUserName] = useState<string | null>(null);
+  const navLinks = userName ? signedInNavLinks : publicNavLinks;
 
   function closeMenu() {
     setMenuOpen(false);
