@@ -174,7 +174,7 @@ export default function AttendancePage() {
         ? result.ipArea ? ` Nearby area: ${result.ipArea}.` : " Your area couldn’t be shown."
         : result.method === "gps" ? ` You’re about ${result.distanceM} m from the activity.`
           : "";
-      setNotice(`You’re checked in.${details}`);
+      setNotice(details.trim());
     } catch (checkInError) {
       setError(checkInError instanceof Error ? checkInError.message : "We couldn’t record your check-in. Please try again.");
     } finally {
@@ -288,7 +288,7 @@ export default function AttendancePage() {
           <>
             <header className="attendance-header">
               <div>
-                <p className="page-kicker">{sheet.reference_code || sheet.group_name} · {sheet.code}</p>
+                <p className="page-kicker">{isOwner ? `${sheet.reference_code || sheet.group_name} · ${sheet.code}` : "Attendance check-in"}</p>
                 <h1 className="page-title">{sheet.title}</h1>
                 <p className="page-description">
                   {isOpen
@@ -302,7 +302,7 @@ export default function AttendancePage() {
             </header>
 
             {error && <p className="status-message status-message--error" role="alert">{error}</p>}
-            {notice && <p className="status-message" role="status">{notice}</p>}
+            {notice && !checkedIn && <p className="status-message" role="status">{notice}</p>}
 
             {isOwner ? (
               <section className="panel summary-panel" aria-labelledby="summary-title">
@@ -354,6 +354,17 @@ export default function AttendancePage() {
                 </div>
                 {attendees.length === 0 ? (
                   <div className="empty-state">Share the link or code <span className="code-badge">{code}</span> with attendees. Check-ins will show here.</div>
+                ) : checkedIn ? (
+                  <section className="panel checkin-success" role="status" aria-labelledby="checkin-success-title">
+                    <span className="checkin-success__icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m5 12 4 4L19 6" />
+                      </svg>
+                    </span>
+                    <h2 className="panel-title" id="checkin-success-title">You’re checked in</h2>
+                    {notice && <p className="panel-description">{notice}</p>}
+                    <p className="form-note">You’re all set. You can close this page.</p>
+                  </section>
                 ) : (
                   <>
                     <p className="table-scroll-hint">Scroll sideways to see all columns.</p>

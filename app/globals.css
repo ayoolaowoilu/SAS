@@ -159,6 +159,40 @@ a {
   gap: 10px;
 }
 
+.nav-session {
+  display: grid;
+  min-width: 0;
+  max-width: 190px;
+  gap: 1px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.nav-session span {
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.nav-session strong {
+  overflow: hidden;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-session:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-muted);
+}
+
 .nav-toggle,
 .theme-toggle {
   display: none;
@@ -515,6 +549,11 @@ a {
   padding: 8px 11px;
   border-radius: 9px;
   font-size: 0.8rem;
+}
+
+.nav-session {
+  max-width: min(36vw, 170px);
+  padding: 6px 8px;
 }
 
 .button-row {
@@ -1544,9 +1583,36 @@ a {
 }
 
 .attendee-checkin {
-  width: min(100%, 480px);
+  width: min(100%, 520px);
+  gap: 14px;
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 24px);
+}
+
+.checkin-success {
+  display: grid;
+  width: min(100%, 520px);
+  justify-items: center;
   gap: 12px;
-  padding: 18px;
+  margin: 0 auto;
+  padding: clamp(24px, 6vw, 40px);
+  text-align: center;
+}
+
+.checkin-success__icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.checkin-success__icon svg {
+  width: 26px;
+  height: 26px;
 }
 
 .check-in-methods {
@@ -2053,7 +2119,8 @@ a {
   }
 
   .attendee-checkin {
-    padding: 15px;
+    width: 100%;
+    padding: 16px;
   }
 
   .check-in-method-options {
@@ -2105,6 +2172,10 @@ a {
 
   .nav-actions {
     gap: 5px;
+  }
+
+  .nav-session {
+    max-width: min(34vw, 135px);
   }
 
   .nav-toggle,

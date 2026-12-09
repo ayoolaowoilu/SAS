@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SASLogo } from "../page";
@@ -17,10 +17,38 @@ const navLinks = [
 export default function Navbar() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [userName, setUserName] = useState<string | null>(null);
 
   function closeMenu() {
     setMenuOpen(false);
   }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadCurrentUser() {
+      try {
+        const response = await fetch("/api/auth/me", { cache: "no-store", signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (response.status === 401) {
+          setUserName(null);
+          return;
+        }
+        const result = await response.json() as { user?: { name?: unknown }; error?: string };
+        if (!response.ok) throw new Error(result.error || "Could not load your account.");
+        if (typeof result.user?.name !== "string" || !result.user.name.trim()) {
+          throw new Error("Your account name was not returned.");
+        }
+        if (controller.signal.aborted) return;
+        setUserName(result.user.name);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error("[Navbar] Could not load the current user:", error);
+      }
+    }
+
+    void loadCurrentUser();
+    return () => controller.abort();
+  }, [pathname]);
 
   return (
     <header className="site-header">
@@ -46,9 +74,21 @@ export default function Navbar() {
 
         <div className="nav-actions">
           <ThemeToggle />
-          <Link className="button button-primary nav-cta" href="/login">
-            Sign in
-          </Link>
+          {userName ? (
+            <Link
+              className="nav-session"
+              href="/start"
+              aria-label={`Signed in as ${userName}. Open your attendance workspace.`}
+              onClick={closeMenu}
+            >
+              <span>Signed in</span>
+              <strong>{userName}</strong>
+            </Link>
+          ) : (
+            <Link className="button button-primary nav-cta" href="/login">
+              Sign in
+            </Link>
+          )}
           <button
             type="button"
             className="nav-toggle"
