@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { signOut as nextAuthSignOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Navbar from "../components/navbar";
 
@@ -80,19 +79,6 @@ export default function StartPage() {
     return () => window.clearTimeout(timer);
   }, [loadDashboard]);
 
-  async function signOut() {
-    setError("");
-    try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
-      if (!response.ok) throw new Error("Could not sign out. Please try again.");
-      await nextAuthSignOut({ redirect: false });
-      router.replace("/login");
-    } catch (signOutError) {
-      console.error("[Dashboard] Could not sign out:", signOutError);
-      setError(signOutError instanceof Error ? signOutError.message : "Could not sign out.");
-    }
-  }
-
   const checkInCount = sheets.reduce((total, sheet) => total + sheet.attendee_count, 0);
 
   return (
@@ -109,20 +95,10 @@ export default function StartPage() {
                 <h1 className="page-title">Welcome{account?.name ? `, ${account.name}` : " back"}.</h1>
                 <p className="page-description">Manage your groups, attendance sheets, and check-ins from one place.</p>
               </div>
-              <div className="account-tools">
-                <Link href="/groups/new" className="button button-primary">Create a group</Link>
-                {account && <div className="account-chip"><span>Signed in as</span><strong>{account.email}</strong></div>}
-                <button type="button" className="button button-secondary button-small" onClick={signOut}>Sign out</button>
-              </div>
+              <Link href="/groups/new" className="button button-primary dashboard-primary-action">Create a group</Link>
             </header>
 
             {error && <p className="status-message status-message--error" role="alert">{error}</p>}
-
-            <section className="dashboard-stats" aria-label="Workspace overview">
-              <article className="dashboard-stat"><span>Groups</span><strong>{groups.length}</strong></article>
-              <article className="dashboard-stat"><span>Attendance sheets</span><strong>{sheets.length}</strong></article>
-              <article className="dashboard-stat"><span>Total check-ins</span><strong>{checkInCount}</strong></article>
-            </section>
 
             <div className="dashboard-content-grid">
               <section className="dashboard-groups-section" aria-labelledby="groups-title">
@@ -211,6 +187,12 @@ export default function StartPage() {
                 </section>
               </aside>
             </div>
+
+            <section className="dashboard-stats" aria-label="Workspace overview">
+              <article className="dashboard-stat"><span>Groups</span><strong>{groups.length}</strong></article>
+              <article className="dashboard-stat"><span>Attendance sheets</span><strong>{sheets.length}</strong></article>
+              <article className="dashboard-stat"><span>Total check-ins</span><strong>{checkInCount}</strong></article>
+            </section>
           </>
         )}
       </main>
