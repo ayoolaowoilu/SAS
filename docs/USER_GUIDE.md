@@ -10,7 +10,7 @@ Select **Get Started** or **Sign in** and create an account with your name, emai
 
 ### 2. Create a group or event
 
-From your attendance workspace, choose **Add a group or event**. Enter a name, such as a class, club, meeting, or workshop. A reference code is optional. Groups keep related sheets and check-ins together.
+From your attendance workspace, choose **Create a group**. Enter a name, such as a class, club, meeting, or workshop. A reference code is optional. Groups keep related sheets and check-ins together. Open the group to add an attendance sheet.
 
 ### 3. Create an attendance sheet
 

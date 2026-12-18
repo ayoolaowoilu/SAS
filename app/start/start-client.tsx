@@ -103,13 +103,14 @@ export default function StartPage() {
           <div className="loading-state" role="status">Loading your attendance workspace…</div>
         ) : (
           <>
-            <header className="dashboard-header">
-              <div>
-                <p className="page-kicker">Attendance workspace</p>
-                <h1 className="page-title">Welcome back{account?.name ? `, ${account.name}` : ""}.</h1>
-                <p className="page-description">Choose a group to view its attendance sheets, or create a new group to get started.</p>
+            <header className="dashboard-header dashboard-welcome">
+              <div className="dashboard-welcome-copy">
+                <p className="page-kicker">Your workspace</p>
+                <h1 className="page-title">Welcome{account?.name ? `, ${account.name}` : " back"}.</h1>
+                <p className="page-description">Manage your groups, attendance sheets, and check-ins from one place.</p>
               </div>
               <div className="account-tools">
+                <Link href="/groups/new" className="button button-primary">Create a group</Link>
                 {account && <div className="account-chip"><span>Signed in as</span><strong>{account.email}</strong></div>}
                 <button type="button" className="button button-secondary button-small" onClick={signOut}>Sign out</button>
               </div>
@@ -124,10 +125,10 @@ export default function StartPage() {
             </section>
 
             <div className="dashboard-content-grid">
-              <section aria-labelledby="groups-title">
+              <section className="dashboard-groups-section" aria-labelledby="groups-title">
                 <div className="section-heading">
                   <div>
-                    <p className="page-kicker">Your workspace</p>
+                    <p className="page-kicker">Organize attendance</p>
                     <h2 id="groups-title" className="section-title">Groups and events</h2>
                   </div>
                   <span className="section-count">{groups.length} {groups.length === 1 ? "group" : "groups"}</span>
@@ -153,46 +154,62 @@ export default function StartPage() {
                           <span>{groupSheets.length} {groupSheets.length === 1 ? "sheet" : "sheets"}</span>
                           <span>{checkIns} {checkIns === 1 ? "check-in" : "check-ins"}</span>
                         </div>
+                        <span className="group-card-open">Manage group <span aria-hidden="true">→</span></span>
                       </Link>
                     );
                   })}
-                  <Link href="/groups/new" className="group-card group-card--add">
+                  <Link href="/groups/new" className="group-card group-card--add dashboard-add-group">
                     <span className="add-group-icon" aria-hidden="true">+</span>
-                    <span className="add-group-title">Add a group or event</span>
-                    <span className="add-group-description">Keep related attendance sheets together.</span>
+                    <span className="add-group-title">Create a group</span>
+                    <span className="add-group-description">Start a class, event, or activity.</span>
                   </Link>
                 </div>
               </section>
 
-              <section className="panel recent-activity" aria-labelledby="recent-activity-title">
-                <div className="activity-heading">
-                  <div>
-                    <p className="page-kicker">Live records</p>
-                    <h2 id="recent-activity-title" className="panel-title">Recent check-ins</h2>
+              <aside className="dashboard-sidebar" aria-label="Recent activity and helpful links">
+                <section className="panel recent-activity dashboard-activity" aria-labelledby="recent-activity-title">
+                  <div className="activity-heading">
+                    <div>
+                      <p className="page-kicker">Latest activity</p>
+                      <h2 id="recent-activity-title" className="panel-title">Recent check-ins</h2>
+                    </div>
+                    <span className="activity-live-label">Latest first</span>
                   </div>
-                  <span className="activity-live-label"><span aria-hidden="true" />Recent</span>
-                </div>
-                {recentActivity.length === 0 ? (
-                  <div className="activity-empty">
-                    <span className="activity-empty-icon" aria-hidden="true">↗</span>
-                    <p>New check-ins will appear here as people attend your activities.</p>
-                  </div>
-                ) : (
-                  <ol className="activity-list">
-                    {recentActivity.map((activity) => (
-                      <li key={activity.id} className="activity-item">
-                        <span className="activity-marker" aria-hidden="true" />
-                        <div className="activity-copy">
-                          <p><strong>{activity.attendee_label}</strong> checked in</p>
-                          <span>{activity.sheet_title} · {activity.group_name}</span>
-                          <time dateTime={activity.checked_in_at}>{new Date(activity.checked_in_at).toLocaleString()}</time>
-                        </div>
-                        <Link className="activity-link" href={`/session/${activity.code}`} aria-label={`View ${activity.sheet_title} attendance`}>View</Link>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
+                  {recentActivity.length === 0 ? (
+                    <div className="activity-empty">
+                      <span className="activity-empty-icon" aria-hidden="true">↗</span>
+                      <p>New check-ins will appear here when someone attends.</p>
+                    </div>
+                  ) : (
+                    <ol className="activity-list">
+                      {recentActivity.map((activity) => (
+                        <li key={activity.id} className="activity-item">
+                          <span className="activity-marker" aria-hidden="true" />
+                          <div className="activity-copy">
+                            <p><strong>{activity.attendee_label}</strong> checked in</p>
+                            <span>{activity.sheet_title} · {activity.group_name}</span>
+                            <time dateTime={activity.checked_in_at}>{new Date(activity.checked_in_at).toLocaleString()}</time>
+                          </div>
+                          <Link className="activity-link" href={`/session/${activity.code}`} aria-label={`View ${activity.sheet_title} attendance`}>View</Link>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+
+                <section className="dashboard-shortcuts" aria-labelledby="dashboard-shortcuts-title">
+                  <p className="page-kicker">Need something else?</p>
+                  <h2 id="dashboard-shortcuts-title">Helpful links</h2>
+                  <Link href="/join-session">
+                    <span>Join an attendance session</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                  <Link href="/docs">
+                    <span>Read the organizer guide</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </section>
+              </aside>
             </div>
           </>
         )}
