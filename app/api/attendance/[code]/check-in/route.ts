@@ -103,7 +103,7 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
         const accuracyLimitM = Math.min(MAX_LOCATION_ACCURACY_METERS, Number(sheet.radius_m));
         if (accuracyM > accuracyLimitM) {
           await connection.rollback();
-          return jsonError("We couldn’t confirm your location. Try again outside or choose another option.", 400);
+          return jsonError("We couldn’t confirm your location. Try again or choose another check-in option.", 400);
         }
         const measuredDistanceM = haversineMeters(
           { latitude: Number(sheet.latitude), longitude: Number(sheet.longitude) },

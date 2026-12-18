@@ -2221,8 +2221,15 @@ a {
     gap: 8px;
   }
 
+  .page-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .page-form-actions .button {
-    flex: 1 1 140px;
+    width: 100%;
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .panel {

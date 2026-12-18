@@ -28,7 +28,7 @@ export function captureDeviceLocation(timeoutMs = 30_000): Promise<DeviceLocatio
         const message = error.code === error.PERMISSION_DENIED
           ? "Location access is turned off. Allow it in your device settings or choose another check-in option."
           : error.code === error.TIMEOUT
-            ? "We couldn’t find your location. Try outside, or choose another check-in option."
+            ? "We couldn’t find your location. Try again, or choose another check-in option."
             : "We couldn’t get your location. Try again or choose another check-in option.";
         reject(new Error(message));
       },

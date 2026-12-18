@@ -9,7 +9,6 @@ import LiveAttendanceQr from "../../components/live-attendance-qr";
 import type { AttendanceField } from "../../lib/attendance-fields";
 import type { CheckInMethod } from "../../lib/check-in-methods";
 import { captureDeviceLocation } from "../../lib/location";
-import GpsPlatformWarning from "../../components/gps-platform-warning";
 import { downloadAttendancePdf } from "../../lib/attendance-pdf";
 
 function subscribeToHash(callback: () => void) {
@@ -148,7 +147,7 @@ export default function AttendancePage() {
         location = await captureDeviceLocation();
         const accuracyLimitM = Math.min(100, sheet.radius_m);
         if (location.accuracyM > accuracyLimitM) {
-          throw new Error("We couldn’t confirm your location. Try again outside or choose another option.");
+          throw new Error("We couldn’t confirm your location. Try again or choose another check-in option.");
         }
       }
       const deviceToken = getCheckInDeviceToken();
@@ -436,8 +435,7 @@ export default function AttendancePage() {
                 )}
                 {!qrToken && selectedMethod === "GPS" && (
                   <div className="gps-setup">
-                    <GpsPlatformWarning />
-                    <p className="form-note">For best results, use your phone outside. We use your location only to check how close you are; we don’t save it.</p>
+                    <p className="form-note">Your location is used only to check how close you are; it isn’t saved.</p>
                   </div>
                 )}
                 {sheet.fields_version === 1 ? (

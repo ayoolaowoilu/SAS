@@ -222,8 +222,11 @@ export default function NewAttendancePage({ groupId }: { groupId: string }) {
                     <span className="form-note">Default is 30 m. The activity location is only captured when you press the button below.</span>
                   </label>
                   <button type="button" className="button button-secondary button-block" onClick={captureActivityLocation} disabled={locating}>
-                    {locating ? "Capturing location…" : activityLocation ? `Location captured (±${Math.round(activityLocation.accuracyM)} m) · capture again` : "Use this device as the activity location"}
+                    {locating ? "Capturing location…" : activityLocation ? "Capture location again" : "Set activity location"}
                   </button>
+                  {activityLocation && (
+                    <p className="form-note" role="status">Location captured with ±{Math.round(activityLocation.accuracyM)} m accuracy.</p>
+                  )}
                 </section>
               )}
 
